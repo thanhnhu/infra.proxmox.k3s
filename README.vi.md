@@ -250,3 +250,5 @@ Chạy trên nhánh `master`. Lệnh này ghi các phiên bản mới nhất và
 | [Backup và khôi phục](docs/backup.md) (tiếng Anh) | Lấy lại data |
 | [Chuyển đổi](docs/migration.md) (tiếng Anh) | Bỏ dần container privileged |
 | [Thay đổi](docs/changes.vi.md) | Xem đã đổi gì, xoá file nào và vì sao |
+| [Test](docs/testing.md) (tiếng Anh) | Thử thay đổi mà không cần server thật |
+| [Tình trạng](docs/status.vi.md) | Xem đã xong gì, còn gì phải làm và gì chưa thử |

@@ -252,3 +252,5 @@ Run it on `master`. It writes the newest versions into the repository and pushes
 | [Backup and restore](docs/backup.md) | Get data back |
 | [Migration](docs/migration.md) | Move away from privileged containers |
 | [Changes](docs/changes.md) | See what was changed, which files were removed, and why |
+| [Testing](docs/testing.md) | Try changes without the real servers |
+| [Status](docs/status.vi.md) (Vietnamese) | See what is done, open and untested |
