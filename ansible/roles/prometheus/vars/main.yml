@@ -1,3 +1,2 @@
 ---
-prometheus_version: "2.45.0"
-node_exporter_version: "1.10.2"
+prometheus_send_mail: "{{ lf_email_username | length > 0 and lf_email_password | length > 0 }}"

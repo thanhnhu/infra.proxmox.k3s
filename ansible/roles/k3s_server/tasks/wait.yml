@@ -1,0 +1,30 @@
+---
+- name: Wait until K3s is ready
+  block:
+    - name: Wait for the API
+      ansible.builtin.command: k3s kubectl get --raw /readyz
+      register: k3s_server_api
+      until: k3s_server_api.rc == 0
+      retries: 60
+      delay: 3
+      changed_when: false
+
+    # Only the master: a broken worker must not stop the deployment.
+    # Retried because a new cluster has no node at all for a few seconds, which is an error
+    - name: Wait for the node
+      ansible.builtin.command: >-
+        k3s kubectl wait --for=condition=Ready node -l node-role.kubernetes.io/control-plane --timeout=30s
+      register: k3s_server_node
+      until: k3s_server_node.rc == 0
+      retries: 6
+      delay: 5
+      changed_when: false
+  rescue:
+    - name: Get K3s Logs for Debugging
+      ansible.builtin.command: journalctl -u k3s -n 50 --no-pager
+      register: k3s_server_logs
+      changed_when: false
+
+    - name: STOP PLAYBOOK - K3s is not healthy
+      ansible.builtin.fail:
+        msg: "{{ ['K3s did not become ready. Last log lines:'] + k3s_server_logs.stdout_lines }}"

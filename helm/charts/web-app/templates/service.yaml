@@ -1,0 +1,17 @@
+{{- range $name := list "backend" "frontend" }}
+{{- $app := get $.Values $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ $name }}
+  ports:
+    - protocol: TCP
+      port: {{ $app.port }}
+      targetPort: {{ $app.port }}
+{{- end }}

@@ -1,0 +1,39 @@
+---
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Write database firewall rules
+  ansible.builtin.template:
+    src: db-firewall.nft.j2
+    dest: /etc/db-firewall.nft
+    mode: "0644"
+    validate: nft --check --file %s
+  notify: Reload database firewall
+
+# Not the stock nftables.service: its default config flushes every rule, including Docker's
+- name: Create database firewall service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/db-firewall.service
+    content: |
+      [Unit]
+      Description=Limit who can reach the database ports
+      Before=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/nft --file /etc/db-firewall.nft
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  notify: Reload database firewall
+
+- name: Enable database firewall
+  ansible.builtin.systemd_service:
+    name: db-firewall
+    state: started
+    enabled: true
+    daemon_reload: true

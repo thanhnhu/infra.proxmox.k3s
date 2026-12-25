@@ -1,0 +1,86 @@
+---
+# Namespace to create
+app_namespaces:
+  - localfriends
+  - giveandtake
+  #- staging
+
+# Common GHCR image pull secret
+ghcr_secret_name: "k3s-ghcr-pull-secret"
+
+# Kubernetes and Helm tasks run on the GitHub runner, with a kubeconfig only its own user can read
+runner_host: "{{ groups['runner'] | first }}"
+kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/k3s.yaml"
+
+# Set by the deploy workflow when the LXC_SSH_PRIVATE_KEY secret exists
+ssh_key_login: "{{ lookup('env', 'ANSIBLE_PRIVATE_KEY_FILE') | length > 0 }}"
+
+# ------------------------------------------------------------------------------------------------
+# Values below come from GitHub Secrets, through the environment of the "Run Ansible" step in
+# .github/workflows/infra-cd.yml. Do not pass them with --extra-vars: the shell expands "$" in them
+# and Ansible splits them on spaces.
+# ------------------------------------------------------------------------------------------------
+ghcr_user: "{{ lookup('env', 'GHCR_USER') }}"
+ghcr_token: "{{ lookup('env', 'GHCR_TOKEN') }}"
+
+# Cloudflare Tunnel
+tunnel_id: "{{ lookup('env', 'CF_TUNNEL_ID') }}"
+tunnel_json: "{{ lookup('env', 'CF_TUNNEL_JSON') }}"
+# Cloudflare Access. Admin sites stay closed until both are set (AUD: comma separated if several).
+cf_access_team_name: "{{ lookup('env', 'CF_ACCESS_TEAM_NAME') }}"
+cf_access_aud: "{{ lookup('env', 'CF_ACCESS_AUD') }}"
+
+# Databases
+mssql_sa_password: "{{ lookup('env', 'MSSQL_SA_PASS') }}"
+gt_db_host: "{{ lookup('env', 'GT_DB_HOST') }}"
+gt_db_name: "{{ lookup('env', 'GT_DB_NAME') }}"
+# Superuser of the Postgres container: administration and backups
+gt_db_admin_user: "{{ lookup('env', 'GT_DB_USER') }}"
+gt_db_admin_password: "{{ lookup('env', 'GT_DB_PASS') }}"
+# Unprivileged user for the app. Without GT_APP_DB_PASS the app keeps using the superuser.
+gt_app_db_user: "{{ lookup('env', 'GT_APP_DB_USER') | default('giveandtake_app', true) }}"
+gt_app_db_password: "{{ lookup('env', 'GT_APP_DB_PASS') }}"
+# Extra addresses allowed to reach the databases, e.g. "192.168.2.50,192.168.2.51"
+db_admin_cidrs: "{{ lookup('env', 'DB_ADMIN_CIDRS') | split(',') | map('trim') | select | list }}"
+
+# Off-site backups to S3 storage (Cloudflare R2, Backblaze B2...). Local only until all four are set.
+backup_s3_endpoint: "{{ lookup('env', 'BACKUP_S3_ENDPOINT') }}"
+backup_s3_bucket: "{{ lookup('env', 'BACKUP_S3_BUCKET') }}"
+backup_s3_access_key: "{{ lookup('env', 'BACKUP_S3_ACCESS_KEY') }}"
+backup_s3_secret_key: "{{ lookup('env', 'BACKUP_S3_SECRET_KEY') }}"
+backup_s3_region: "{{ lookup('env', 'BACKUP_S3_REGION') | default('auto', true) }}"
+# Encrypts the off-site copies. Without it they cannot be restored: keep a copy outside GitHub.
+backup_encryption_password: "{{ lookup('env', 'BACKUP_ENCRYPTION_PASSWORD') }}"
+
+# Monitoring
+grafana_admin_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"
+alert_email_to: "{{ lookup('env', 'ALERT_EMAIL_TO') | default(lf_email_username, true) }}"
+
+# ArgoCD reads this repository with a read-only deploy key, or with ghcr_token until the key is set
+argocd_repo_ssh_key: "{{ lookup('env', 'ARGOCD_REPO_SSH_KEY') }}"
+
+# local.friends
+lf_db_connection_string: "{{ lookup('env', 'LF_DB_CONNECTIONSTRINGS') }}"
+lf_facebook_app_id: "{{ lookup('env', 'LF_FB_APP_ID') }}"
+lf_facebook_app_secret: "{{ lookup('env', 'LF_FB_APP_SECRET') }}"
+lf_google_client_id: "{{ lookup('env', 'LF_GOOGLE_CLIENT_ID') }}"
+lf_google_client_secret: "{{ lookup('env', 'LF_GOOGLE_CLIENT_SECRET') }}"
+lf_google_maps_api_key: "{{ lookup('env', 'LF_GOOGLE_MAPS_API_KEY') }}"
+# This mail account also sends the Prometheus alerts
+lf_email_enabled: "{{ lookup('env', 'LF_EMAIL_ENABLED') | default('true', true) }}"
+lf_email_host: "{{ lookup('env', 'LF_EMAIL_HOST') | default('smtp.gmail.com', true) }}"
+lf_email_port: "{{ lookup('env', 'LF_EMAIL_PORT') | default('587', true) }}"
+lf_email_username: "{{ lookup('env', 'LF_EMAIL_USERNAME') }}"
+lf_email_password: "{{ lookup('env', 'LF_EMAIL_PASSWORD') }}"
+lf_email_from: "{{ lookup('env', 'LF_EMAIL_FROM') | default(lf_email_username, true) }}"
+
+# GiveAndTake
+gt_cloudinary_cloud_name: "{{ lookup('env', 'GT_CLOUDINARY_CLOUD_NAME') }}"
+gt_cloudinary_api_key: "{{ lookup('env', 'GT_CLOUDINARY_API_KEY') }}"
+gt_cloudinary_api_secret: "{{ lookup('env', 'GT_CLOUDINARY_API_SECRET') }}"
+gt_email_enabled: "{{ lookup('env', 'GT_EMAIL_ENABLED') | default('true', true) }}"
+gt_email_host: "{{ lookup('env', 'GT_EMAIL_HOST') | default('smtp.gmail.com', true) }}"
+gt_email_port: "{{ lookup('env', 'GT_EMAIL_PORT') | default('587', true) }}"
+gt_email_username: "{{ lookup('env', 'GT_EMAIL_USERNAME') }}"
+gt_email_password: "{{ lookup('env', 'GT_EMAIL_PASSWORD') }}"
+gt_email_from: "{{ lookup('env', 'GT_EMAIL_FROM') | default(gt_email_username, true) }}"

@@ -1,16 +1,16 @@
 ---
 - name: Create PostgreSQL data directory
-  file:
+  ansible.builtin.file:
     path: /opt/docker/postgres
     state: directory
-    owner: 999
-    group: 999
-    mode: "0777"
+    owner: "999"
+    group: "999"
+    mode: "0700"
 
 - name: Run PostgreSQL container
   community.docker.docker_container:
     name: postgres
-    image: postgres:{{pg_version}}
+    image: "postgres:{{ postgres_tag }}"
     state: started
     restart_policy: unless-stopped
     ports:
@@ -18,24 +18,40 @@
     volumes:
       - /opt/docker/postgres:/var/lib/postgresql/data
     env:
-      POSTGRES_DB: "{{ db_name }}"
-      POSTGRES_USER: "{{ db_user }}"
-      POSTGRES_PASSWORD: "{{ db_password }}"
+      POSTGRES_DB: "{{ gt_db_name }}"
+      POSTGRES_USER: "{{ gt_db_admin_user }}"
+      POSTGRES_PASSWORD: "{{ gt_db_admin_password }}"
+  no_log: true
 
 - name: Wait for PostgreSQL to be ready
-  ansible.builtin.command: >
-    docker exec postgres pg_isready -U {{ db_user }}
-  register: pg_ready
-  until: pg_ready.rc == 0
-  retries: 15
-  delay: 3
+  ansible.builtin.command: docker exec postgres pg_isready -h 127.0.0.1 -U {{ gt_db_admin_user }}
+  register: database_pg_ready
+  until: database_pg_ready.rc == 0
+  retries: 30
+  delay: 2
   changed_when: false
 
-- name: Set pg_hba.conf to allow K3s subnet
-  ansible.builtin.shell: |
-    docker exec postgres bash -c "
-      grep -qF '{{ k3s_subnet }}' /var/lib/postgresql/data/pg_hba.conf ||
-      echo 'host all all {{ k3s_subnet }} scram-sha-256' >> /var/lib/postgresql/data/pg_hba.conf
-    "
-    docker exec postgres psql -U {{ db_user }} -c 'SELECT pg_reload_conf();'
+# The app owns its database but is not a superuser, so a leaked app password cannot run
+# commands on the server or read other databases.
+- name: Give the app its own PostgreSQL user
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - --interactive
+      - --env=APP_PASSWORD
+      - postgres
+      - psql
+      - --no-psqlrc
+      - --quiet
+      - --tuples-only
+      - --username={{ gt_db_admin_user }}
+      - --dbname={{ gt_db_name }}
+      - --set=ON_ERROR_STOP=1
+      - --set=app_user={{ gt_app_db_user }}
+    stdin: "{{ lookup('ansible.builtin.file', 'app-user.sql') }}"
+  environment:
+    APP_PASSWORD: "{{ gt_app_db_password }}"
+  when: gt_app_db_password | length > 0
   changed_when: false
+  no_log: true

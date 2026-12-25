@@ -1,0 +1,31 @@
+---
+# Where Prometheus, Grafana and Semaphore listen, as seen by the connector
+cloudflare_tunnel_runner_address: localhost
+# Traefik, which routes to ArgoCD and the apps
+cloudflare_tunnel_k3s_url: "http://{{ hostvars[groups['k3s_master'] | first].ansible_host }}:80"
+# The same in dev, which uses the tunnel of prod. Address: inventories/dev/hosts.yml
+cloudflare_tunnel_dev_url: http://192.168.2.220:80
+
+cloudflare_tunnel_access_enabled: "{{ cf_access_team_name | length > 0 and cf_access_aud | length > 0 }}"
+
+# Sites that must sit behind Cloudflare Access. Without Access they answer 403.
+cloudflare_tunnel_admin_sites:
+  - hostname: pve.vfriends.info
+    service: "https://{{ hostvars[groups['proxmox_host'] | first].ansible_host }}:8006"
+    origin:
+      noTLSVerify: true
+      httpHostHeader: localhost
+  - hostname: semaphore.vfriends.info
+    service: "http://{{ cloudflare_tunnel_runner_address }}:3000"
+  - hostname: prometheus.vfriends.info
+    service: "http://{{ cloudflare_tunnel_runner_address }}:9090"
+  - hostname: grafana.vfriends.info
+    service: "http://{{ cloudflare_tunnel_runner_address }}:4080"
+  - hostname: argocd.vfriends.info
+    service: "{{ cloudflare_tunnel_k3s_url }}"
+  - hostname: dev.vfriends.info # local.friends
+    service: "{{ cloudflare_tunnel_dev_url }}"
+  - hostname: dev-give.vfriends.info # GiveAndTake
+    service: "{{ cloudflare_tunnel_dev_url }}"
+  - hostname: argocd-dev.vfriends.info
+    service: "{{ cloudflare_tunnel_dev_url }}"

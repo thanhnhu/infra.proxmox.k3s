@@ -1,0 +1,15 @@
+---
+# LXC mounts an empty /dev at every start, so a link created by hand is gone after a reboot
+# and K3s cannot start. tmpfiles.d recreates it at boot, before K3s.
+- name: Recreate /dev/kmsg at every boot
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/kmsg.conf
+    content: |
+      L /dev/kmsg - - - - /dev/console
+    mode: "0644"
+
+- name: Create /dev/kmsg now if it is missing
+  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/kmsg.conf
+  args:
+    creates: /dev/kmsg
+  register: k3s_server_kmsg

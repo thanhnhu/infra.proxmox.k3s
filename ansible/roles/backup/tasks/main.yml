@@ -1,0 +1,86 @@
+---
+- name: Install restic
+  ansible.builtin.apt:
+    name: restic
+    state: present
+    install_recommends: false
+
+- name: Create folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ backup_dir }}", mode: "0700" }
+    - { path: /var/lib/prometheus/node-exporter, mode: "0755" }
+
+- name: Write off-site storage credentials
+  ansible.builtin.template:
+    src: infra-backup.env.j2
+    dest: /etc/infra-backup.env
+    mode: "0600"
+  no_log: true
+
+- name: Install the backup script
+  ansible.builtin.template:
+    src: infra-backup.sh.j2
+    dest: /usr/local/sbin/infra-backup
+    mode: "0700"
+    validate: bash -n %s
+
+- name: Create the backup service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/infra-backup.service
+    content: |
+      [Unit]
+      Description=Back up databases and state
+      Wants=network-online.target
+      After=network-online.target docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/infra-backup
+      Nice=10
+      IOSchedulingClass=idle
+    mode: "0644"
+
+- name: Run it every night
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/infra-backup.timer
+    content: |
+      [Unit]
+      Description=Nightly backup
+
+      [Timer]
+      OnCalendar=*-*-* 02:30
+      RandomizedDelaySec=15m
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+    mode: "0644"
+
+- name: Start the timer
+  ansible.builtin.systemd_service:
+    name: infra-backup.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Check if a backup was ever made
+  ansible.builtin.stat:
+    path: /var/lib/prometheus/node-exporter/infra-backup.prom
+  register: backup_metric
+
+- name: Take the first backup now
+  ansible.builtin.systemd_service:
+    name: infra-backup.service
+    state: started
+  when: not backup_metric.stat.exists
+
+- name: Warn that backups stay on this machine
+  ansible.builtin.debug:
+    msg: >-
+      BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY and
+      BACKUP_ENCRYPTION_PASSWORD are not all set, so the backups are lost if this disk dies.
+  when: not backup_offsite

@@ -1,15 +1,14 @@
+---
 - name: Create Data Directory
   ansible.builtin.file:
     path: /opt/semaphore/data
     state: directory
-    mode: '0777'
-  become: yes
+    mode: "0777"
 
 - name: Run Semaphore on Docker
   community.docker.docker_container:
     name: semaphore
-    #image: semaphoreui/semaphore:latest
-    image: semaphoreui/semaphore:v2.16.45
+    image: "semaphoreui/semaphore:v{{ semaphore_version }}"
     state: started
     restart_policy: always
     published_ports:
@@ -19,5 +18,6 @@
       - "{{ playbook_dir }}:/etc/semaphore/playbooks"
     env:
       SEMAPHORE_DB_DIALECT: bolt
-      SEMAPHORE_ADMIN: "{{ SEMAPHORE_USER }}"
-      SEMAPHORE_ADMIN_PASSWORD: "{{ SEMAPHORE_PASSWORD }}"
+      SEMAPHORE_ADMIN: "{{ semaphore_admin_user }}"
+      SEMAPHORE_ADMIN_PASSWORD: "{{ semaphore_admin_password }}"
+  no_log: true

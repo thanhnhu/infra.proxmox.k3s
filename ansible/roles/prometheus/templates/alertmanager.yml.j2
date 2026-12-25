@@ -1,0 +1,17 @@
+global:
+  smtp_smarthost: {{ (lf_email_host ~ ':' ~ lf_email_port) | to_json }}
+  smtp_from: {{ lf_email_from | to_json }}
+  smtp_auth_username: {{ lf_email_username | to_json }}
+  smtp_auth_password: {{ lf_email_password | to_json }}
+
+route:
+  receiver: email
+  group_by: [alertname]
+  group_wait: 1m
+  repeat_interval: 12h
+
+receivers:
+  - name: email
+    email_configs:
+      - to: {{ alert_email_to | to_json }}
+        send_resolved: true

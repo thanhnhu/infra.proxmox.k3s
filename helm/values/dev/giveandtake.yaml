@@ -1,0 +1,12 @@
+# GiveAndTake in dev: dev-give.vfriends.info
+# Only what differs from ../giveandtake.yaml. The tags are updated by .github/workflows/release.yml
+backend:
+  repository: ghcr.io/thanhnhu/giveandtake-be
+  tag: "latest"
+
+frontend:
+  repository: ghcr.io/thanhnhu/giveandtake-fe
+  tag: "latest"
+
+ingress:
+  host: dev-give.vfriends.info

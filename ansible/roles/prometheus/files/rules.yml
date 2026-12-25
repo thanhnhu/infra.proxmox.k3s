@@ -1,0 +1,32 @@
+groups:
+  - name: infrastructure
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 5m
+        annotations:
+          summary: "{{ $labels.instance }} does not answer"
+
+      # Only the services listed in roles/node_exporter are reported
+      - alert: ServiceDown
+        expr: node_systemd_unit_state{state="active"} == 0
+        for: 5m
+        annotations:
+          summary: "{{ $labels.name }} is not running on {{ $labels.instance }}"
+
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|fuse.*"} / node_filesystem_size_bytes < 0.1
+        for: 15m
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has {{ $value | humanizePercentage }} left"
+
+      - alert: MemoryAlmostFull
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 15m
+        annotations:
+          summary: "{{ $labels.instance }} has {{ $value | humanizePercentage }} of its memory left"
+
+      - alert: BackupTooOld
+        expr: time() - infra_backup_last_success_timestamp_seconds > 36 * 3600
+        annotations:
+          summary: "The last good backup of {{ $labels.instance }} is {{ $value | humanizeDuration }} old"

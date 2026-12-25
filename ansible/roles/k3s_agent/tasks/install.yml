@@ -1,0 +1,52 @@
+---
+# For a new worker and for an upgrade. A worker must never be newer than the master, so it gets the same version.
+- name: Install K3s {{ k3s_agent_version }}
+  block:
+    - name: Move the apps to the other machines
+      ansible.builtin.command: >-
+        k3s kubectl drain {{ k3s_agent_node }} --ignore-daemonsets --delete-emptydir-data --timeout=5m
+      delegate_to: "{{ k3s_agent_master }}"
+      register: k3s_agent_drain
+      changed_when: true
+      failed_when: k3s_agent_drain.rc != 0 and 'not found' not in k3s_agent_drain.stderr # It never joined
+      when: k3s_agent_binary.stat.exists
+
+    - name: Get token from master
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      delegate_to: "{{ k3s_agent_master }}"
+      register: k3s_agent_token
+      no_log: true
+
+    - name: Install and join K3s cluster
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -sfL https://get.k3s.io | sh -
+      args:
+        executable: /bin/bash
+      environment:
+        INSTALL_K3S_EXEC: "agent --node-ip={{ ansible_host }}"
+        INSTALL_K3S_VERSION: "{{ k3s_agent_version }}"
+        K3S_URL: "https://{{ hostvars[k3s_agent_master].ansible_host }}:6443"
+        K3S_TOKEN: "{{ k3s_agent_token.content | b64decode | trim }}"
+      changed_when: true
+
+    - name: Wait until the worker is ready with this version
+      ansible.builtin.shell: |
+        set -o pipefail
+        k3s kubectl get node {{ k3s_agent_node }} --no-headers | grep -F '{{ k3s_agent_version }}' | grep -vw NotReady
+      args:
+        executable: /bin/bash
+      delegate_to: "{{ k3s_agent_master }}"
+      register: k3s_agent_ready
+      until: k3s_agent_ready.rc == 0
+      retries: 60
+      delay: 3
+      changed_when: false
+
+  always:
+    - name: Let apps run on this worker again
+      ansible.builtin.command: k3s kubectl uncordon {{ k3s_agent_node }}
+      delegate_to: "{{ k3s_agent_master }}"
+      changed_when: true
+      when: k3s_agent_binary.stat.exists

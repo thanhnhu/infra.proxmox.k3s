@@ -1,16 +1,16 @@
 ---
 - name: Create SQL Server data directory
-  file:
+  ansible.builtin.file:
     path: /opt/docker/mssql
     state: directory
-    owner: 10001
-    group: 0
+    owner: "10001"
+    group: "0"
     mode: "0777"
 
 - name: Run SQL Server container
   community.docker.docker_container:
     name: mssql
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: "mcr.microsoft.com/mssql/server:{{ mssql_tag }}"
     state: started
     restart_policy: unless-stopped
     ports:
@@ -19,5 +19,24 @@
       - /opt/docker/mssql:/var/opt/mssql
     env:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "{{ mssql_sa_pass }}"
-      MSSQL_PID: "{{ mssql_edition | default('Express') }}"
+      MSSQL_SA_PASSWORD: "{{ mssql_sa_password }}"
+      MSSQL_PID: "{{ database_mssql_edition }}"
+  no_log: true
+
+# After an upgrade it first converts its system databases, which can take minutes
+- name: Wait for SQL Server to be ready
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - mssql
+      - sh
+      - -c
+      - >-
+        SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" $(ls /opt/mssql-tools*/bin/sqlcmd | tail -1)
+        -C -S localhost -U sa -b -Q "SELECT 1"
+  register: database_mssql_ready
+  until: database_mssql_ready.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false

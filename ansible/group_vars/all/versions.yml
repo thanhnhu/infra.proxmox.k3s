@@ -1,0 +1,16 @@
+---
+# Every version the deployment installs. Do not edit by hand: scripts/upgrade.py does it.
+# Empty = keep what the server already has (a new server gets the newest one).
+argocd_chart_version: "10.20.14"
+cloudflare_tunnel_version: "2026.12.2" # The package on the runner and the image in K3s
+helm_version: ""
+k3s_version: ""
+mssql_tag: "2022-latest"
+postgres_tag: "17"
+prometheus_version: "3.13.7"
+prometheus_checksum: "sha256:69b8fa6c5edd912da5f5ad1d8a89520c325cd859a0838b30bf98621e593dac89"
+semaphore_version: "2.16.45"
+
+# Everything installed with apt: Docker, Grafana, Alertmanager, node_exporter, restic, Debian itself...
+# Each machine upgrades its packages once when this date is newer than its last upgrade.
+system_packages_date: ""

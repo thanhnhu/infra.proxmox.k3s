@@ -1,0 +1,137 @@
+# Runs on the GitHub Runner on Home Proxmox
+#   master -> prod
+#   dev    -> dev, once the repository variable DEV_ENABLED is "true" (see docs/dev.md)
+name: Infrastructure CD
+
+on:
+  workflow_dispatch: # allow manual run
+  push:
+    branches:
+      - master
+      - dev
+    # Not helm/**: ArgoCD deploys that by itself
+    paths:
+      - '.github/workflows/infra-cd.yml'
+      - 'terraform/**'
+      - 'ansible/**'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref_name == 'master' || (github.ref_name == 'dev' && vars.DEV_ENABLED == 'true')
+    runs-on: self-hosted
+    timeout-minutes: 90
+    # Two deployments at once would fight over the same Terraform state
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      ENVIRONMENT: ${{ github.ref_name == 'master' && 'prod' || 'dev' }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform Apply
+        working-directory: terraform/environments/${{ env.ENVIRONMENT }}
+        env:
+          TF_IN_AUTOMATION: 'true'
+          TF_VAR_pm_api_url: ${{ secrets.PM_API_URL }}
+          TF_VAR_pm_host: ${{ secrets.PM_HOST }}
+          TF_VAR_pm_user: ${{ secrets.PM_USER }}
+          TF_VAR_pm_password: ${{ secrets.PM_PASSWORD }}
+          TF_VAR_node_name: ${{ secrets.PM_NODE_NAME }}
+          TF_VAR_lxc_user: ${{ secrets.LXC_USER }}
+          TF_VAR_lxc_password: ${{ secrets.LXC_PASSWORD }}
+          TF_VAR_lxc_ssh_key: ${{ secrets.LXC_SSH_KEY }}
+          #TF_VAR_ssh_key: ${{ secrets.SSH_KEY }}
+          #TF_VAR_pm_api_token_secret: ${{ secrets.PM_API_TOKEN_SECRET }}
+        run: |
+          mkdir -p "/opt/terraform/state/$ENVIRONMENT"
+          # Provider versions come from .terraform.lock.hcl. To upgrade: scripts/upgrade.py
+          terraform init -input=false -lockfile=readonly
+          terraform apply -input=false -auto-approve
+
+      # In its own folder, kept between runs, so later runs only check the versions
+      - name: Install Ansible
+        run: |
+          python3 -m venv "$HOME/.ansible-venv"
+          "$HOME/.ansible-venv/bin/pip" install --quiet --requirement ansible/requirements.txt
+          echo "$HOME/.ansible-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install SSHPass
+        run: |
+          command -v sshpass || { sudo apt-get update && sudo apt-get install -y sshpass; }
+
+      # ansible/group_vars/all/main.yml reads these. A new secret needs a line here and one there.
+      - name: Run Ansible
+        env:
+          ANSIBLE_CONFIG: ansible/ansible.cfg
+          PM_HOST: ${{ secrets.PM_HOST }}
+          PM_USER: ${{ secrets.PM_USER }}
+          PM_PASSWORD: ${{ secrets.PM_PASSWORD }}
+          LXC_USER: ${{ secrets.LXC_USER }}
+          LXC_PASSWORD: ${{ secrets.LXC_PASSWORD }}
+          LXC_SSH_PRIVATE_KEY: ${{ secrets.LXC_SSH_PRIVATE_KEY }}
+          GHCR_USER: ${{ github.repository_owner }}
+          GHCR_TOKEN: ${{ secrets.GH_TOKEN }}
+          ARGOCD_REPO_SSH_KEY: ${{ secrets.ARGOCD_REPO_SSH_KEY }}
+          CF_TUNNEL_ID: ${{ secrets.CF_TUNNEL_ID }}
+          CF_TUNNEL_JSON: ${{ secrets.CF_TUNNEL_JSON }}
+          CF_ACCESS_TEAM_NAME: ${{ secrets.CF_ACCESS_TEAM_NAME }}
+          CF_ACCESS_AUD: ${{ secrets.CF_ACCESS_AUD }}
+          DB_ADMIN_CIDRS: ${{ secrets.DB_ADMIN_CIDRS }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          # local.friends
+          MSSQL_SA_PASS: ${{ secrets.MSSQL_SA_PASS }}
+          LF_DB_CONNECTIONSTRINGS: ${{ secrets.LF_DB_CONNECTIONSTRINGS }}
+          LF_FB_APP_ID: ${{ secrets.LF_FB_APP_ID }}
+          LF_FB_APP_SECRET: ${{ secrets.LF_FB_APP_SECRET }}
+          LF_GOOGLE_CLIENT_ID: ${{ secrets.LF_GOOGLE_CLIENT_ID }}
+          LF_GOOGLE_CLIENT_SECRET: ${{ secrets.LF_GOOGLE_CLIENT_SECRET }}
+          LF_GOOGLE_MAPS_API_KEY: ${{ secrets.LF_GOOGLE_MAPS_API_KEY }}
+          LF_EMAIL_ENABLED: ${{ secrets.LF_EMAIL_ENABLED }}
+          LF_EMAIL_HOST: ${{ secrets.LF_EMAIL_HOST }}
+          LF_EMAIL_PORT: ${{ secrets.LF_EMAIL_PORT }}
+          LF_EMAIL_USERNAME: ${{ secrets.LF_EMAIL_USERNAME }}
+          LF_EMAIL_PASSWORD: ${{ secrets.LF_EMAIL_PASSWORD }}
+          LF_EMAIL_FROM: ${{ secrets.LF_EMAIL_FROM }}
+          # GiveAndTake
+          GT_DB_HOST: ${{ secrets.GT_DB_HOST }}
+          GT_DB_NAME: ${{ secrets.GT_DB_NAME }}
+          GT_DB_USER: ${{ secrets.GT_DB_USER }}
+          GT_DB_PASS: ${{ secrets.GT_DB_PASS }}
+          GT_APP_DB_USER: ${{ secrets.GT_APP_DB_USER }}
+          GT_APP_DB_PASS: ${{ secrets.GT_APP_DB_PASS }}
+          GT_CLOUDINARY_CLOUD_NAME: ${{ secrets.GT_CLOUDINARY_CLOUD_NAME }}
+          GT_CLOUDINARY_API_KEY: ${{ secrets.GT_CLOUDINARY_API_KEY }}
+          GT_CLOUDINARY_API_SECRET: ${{ secrets.GT_CLOUDINARY_API_SECRET }}
+          GT_EMAIL_ENABLED: ${{ secrets.GT_EMAIL_ENABLED }}
+          GT_EMAIL_HOST: ${{ secrets.GT_EMAIL_HOST }}
+          GT_EMAIL_PORT: ${{ secrets.GT_EMAIL_PORT }}
+          GT_EMAIL_USERNAME: ${{ secrets.GT_EMAIL_USERNAME }}
+          GT_EMAIL_PASSWORD: ${{ secrets.GT_EMAIL_PASSWORD }}
+          GT_EMAIL_FROM: ${{ secrets.GT_EMAIL_FROM }}
+        run: |
+          if [ -n "$LXC_SSH_PRIVATE_KEY" ]; then
+            export ANSIBLE_PRIVATE_KEY_FILE="$RUNNER_TEMP/lxc_ssh_key"
+            trap 'rm -f "$ANSIBLE_PRIVATE_KEY_FILE"' EXIT
+            (umask 077; printf '%s\n' "$LXC_SSH_PRIVATE_KEY" > "$ANSIBLE_PRIVATE_KEY_FILE")
+          fi
+          ansible-playbook -i "ansible/inventories/$ENVIRONMENT/hosts.yml" ansible/playbook.yml

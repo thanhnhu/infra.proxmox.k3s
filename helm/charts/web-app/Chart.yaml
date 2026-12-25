@@ -1,0 +1,7 @@
+apiVersion: v2
+name: web-app
+description: Backend, frontend and ingress shared by every app. Per-app settings live in helm/values.
+type: application
+
+# Chart version
+version: 1.0.0

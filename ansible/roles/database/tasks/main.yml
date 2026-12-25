@@ -1,2 +1,12 @@
-- include_tasks: mssql.yml
-- include_tasks: postgres.yml
+---
+- name: Limit who can reach the databases
+  ansible.builtin.include_tasks: firewall.yml
+
+- name: Back up before an upgrade
+  ansible.builtin.include_tasks: before_upgrade.yml
+
+- name: Run SQL Server
+  ansible.builtin.include_tasks: mssql.yml
+
+- name: Run PostgreSQL
+  ansible.builtin.include_tasks: postgres.yml

@@ -1,0 +1,4 @@
+---
+k3s_agent_master: "{{ groups['k3s_master'] | first }}"
+# Name of this worker in Kubernetes
+k3s_agent_node: "{{ ansible_facts.hostname | lower }}"

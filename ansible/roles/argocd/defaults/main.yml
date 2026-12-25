@@ -1,0 +1,83 @@
+---
+# Dev changes these four in inventories/dev/group_vars/dev.yml
+argocd_host: argocd.vfriends.info
+argocd_revision: HEAD # Branch of this repository. HEAD = default branch
+argocd_dev_values: false
+argocd_secret_overrides: {} # { app: { KEY: value } }
+
+# Final secrets of one app, inside a loop over argocd_apps
+argocd_app_secrets: "{{ item.secrets | combine(argocd_secret_overrides[item.name] | default({})) }}"
+
+argocd_repo_url: >-
+  {{ 'git@github.com:thanhnhu/infra.proxmox.k3s.git' if argocd_repo_ssh_key | length > 0
+     else 'https://github.com/thanhnhu/infra.proxmox.k3s.git' }}
+
+argocd_values:
+  server:
+    extraArgs: ["--insecure"] # If run after Ingress/Traefik
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+      limits: { memory: 256Mi }
+  controller:
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 1Gi }
+  repoServer:
+    resources:
+      requests: { cpu: 20m, memory: 128Mi }
+      limits: { memory: 512Mi }
+  redis:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+  # Not used here: single sign-on, notifications and ApplicationSets
+  dex:
+    enabled: false
+  notifications:
+    enabled: false
+  applicationSet:
+    replicas: 0
+
+# Each app is deployed to the namespace of the same name, from helm/values/<name>.yaml.
+# Its secret is called <name>-secrets. `chart` is the folder in helm/charts, web-app if not set.
+argocd_apps:
+  - name: localfriends
+    secrets: "{{ argocd_localfriends_secrets }}"
+  - name: giveandtake
+    secrets: "{{ argocd_giveandtake_secrets }}"
+
+argocd_localfriends_secrets:
+  ConnectionStrings__DefaultConnection: "{{ lf_db_connection_string }}"
+  Authentication__Facebook__AppId: "{{ lf_facebook_app_id }}"
+  Authentication__Facebook__AppSecret: "{{ lf_facebook_app_secret }}"
+  Authentication__Google__ClientId: "{{ lf_google_client_id }}"
+  Authentication__Google__ClientSecret: "{{ lf_google_client_secret }}"
+  GOOGLE_MAPS_API_KEY: "{{ lf_google_maps_api_key }}"
+  Email__Enabled: "{{ lf_email_enabled }}"
+  Email__Host: "{{ lf_email_host }}"
+  Email__Port: "{{ lf_email_port }}"
+  Email__Username: "{{ lf_email_username }}"
+  Email__Password: "{{ lf_email_password }}"
+  Email__From: "{{ lf_email_from }}"
+  # Mounted as a file by the frontend
+  config.json: >-
+    {{ {'googleMapsApiKey': lf_google_maps_api_key, 'facebookAppId': lf_facebook_app_id,
+        'googleClientId': lf_google_client_id} | to_json }}
+
+argocd_giveandtake_secrets:
+  DB_HOST: "{{ gt_db_host }}"
+  DB_PORT: "5432"
+  DB_NAME: "{{ gt_db_name }}"
+  DB_USER: "{{ gt_app_db_user if gt_app_db_password | length > 0 else gt_db_admin_user }}"
+  DB_PASSWORD: "{{ gt_app_db_password if gt_app_db_password | length > 0 else gt_db_admin_password }}"
+  STORAGE_TYPE: cloudinary
+  CLOUDINARY_CLOUD_NAME: "{{ gt_cloudinary_cloud_name }}"
+  CLOUDINARY_API_KEY: "{{ gt_cloudinary_api_key }}"
+  CLOUDINARY_API_SECRET: "{{ gt_cloudinary_api_secret }}"
+  RUN_MIGRATIONS: "true"
+  EMAIL_ENABLED: "{{ gt_email_enabled }}"
+  EMAIL_HOST: "{{ gt_email_host }}"
+  EMAIL_PORT: "{{ gt_email_port }}"
+  EMAIL_USERNAME: "{{ gt_email_username }}"
+  EMAIL_PASSWORD: "{{ gt_email_password }}"
+  EMAIL_FROM: "{{ gt_email_from }}"

@@ -1,0 +1,33 @@
+---
+- name: Install Alertmanager
+  ansible.builtin.apt:
+    name: prometheus-alertmanager
+    state: present
+    install_recommends: false
+  notify: Restart Alertmanager
+
+- name: Listen on localhost only
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-alertmanager
+    content: |
+      # Managed by Ansible
+      ARGS="--web.listen-address=127.0.0.1:9093 --cluster.listen-address="
+    mode: "0644"
+  notify: Restart Alertmanager
+
+- name: Write Alertmanager config
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: /etc/prometheus/alertmanager.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+    validate: amtool check-config %s
+  no_log: true
+  notify: Restart Alertmanager
+
+- name: Start & Enable Alertmanager service
+  ansible.builtin.systemd_service:
+    name: prometheus-alertmanager
+    state: started
+    enabled: true

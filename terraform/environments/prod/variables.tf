@@ -1,15 +1,20 @@
 variable "node_name" {
-  type = string
+  type    = string
   default = "pve"
 }
 
 variable "gateway" {
-  type = string
+  type    = string
   default = "192.168.2.1"
 }
 
+variable "bridge" {
+  type    = string
+  default = "vmbr0"
+}
+
 variable "pm_api_url" {
-  type = string
+  type    = string
   default = "https://192.168.2.100:8006"
 }
 
@@ -30,7 +35,8 @@ variable "lxc_password" {
 }
 
 variable "lxc_ssh_key" {
-  type      = string
-  sensitive = true
-  default   = ""
+  description = "OpenSSH public key installed for lxc_user."
+  type        = string
+  sensitive   = true
+  default     = ""
 }

@@ -1,37 +1,33 @@
+# Managed by Ansible. The connector in K3s uses the same rules: either one may receive a request.
 tunnel: {{ tunnel_id }}
 credentials-file: /etc/cloudflared/{{ tunnel_id }}.json
 protocol: http2
 
 ingress: # Rule order by asc
-  - hostname: pve.vfriends.info
-    service: https://192.168.2.100:8006
+{% for site in cloudflare_tunnel_admin_sites %}
+  - hostname: {{ site.hostname }}
+{% if cloudflare_tunnel_access_enabled %}
+    service: {{ site.service }}
     originRequest:
-      noTLSVerify: true
-      httpHostHeader: localhost
+      access: # cloudflared rejects requests that did not pass Cloudflare Access
+        required: true
+        teamName: {{ cf_access_team_name }}
+        audTag: {{ cf_access_aud | split(',') | map('trim') | list | to_json }}
+{% for key, value in (site.origin | default({})).items() %}
+      {{ key }}: {{ value | to_json }}
+{% endfor %}
+{% else %}
+    service: http_status:403 # CF_ACCESS_TEAM_NAME and CF_ACCESS_AUD are not set
+{% endif %}
 
-  - hostname: rancher.vfriends.info
-    #service: https://192.168.2.100:443
-    service: https://localhost:8443
-    originRequest:
-      noTLSVerify: true
-      httpHostHeader: rancher.vfriends.info
-
-  - hostname: semaphore.vfriends.info
-    service: http://localhost:3000
-
-  - hostname: prometheus.vfriends.info
-    service: http://localhost:9090
-
-  - hostname: grafana.vfriends.info
-    service: http://localhost:4080
-
+{% endfor %}
   # localfriends app
   - hostname: vfriends.info
-    service: http://192.168.2.120:80
+    service: {{ cloudflare_tunnel_k3s_url }}
 
   # Other point to K3s-ingress (Traefik)
   - hostname: "*.vfriends.info"
-    service: http://192.168.2.120:80
+    service: {{ cloudflare_tunnel_k3s_url }}
 
   # fallback - default rule
   - service: http_status:404

@@ -1,0 +1,12 @@
+# local.friends in dev: dev.vfriends.info
+# Only what differs from ../localfriends.yaml. The tags are updated by .github/workflows/release.yml
+backend:
+  repository: ghcr.io/thanhnhu/localfriends-be
+  tag: "latest"
+
+frontend:
+  repository: ghcr.io/thanhnhu/localfriends-fe
+  tag: "latest"
+
+ingress:
+  host: dev.vfriends.info

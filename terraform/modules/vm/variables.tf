@@ -30,13 +30,18 @@ variable "memory" {
 }
 
 variable "storage" {
-  type    = string
+  type = string
   #default = "local"
   default = "local-lvm"
 }
 
+variable "bridge" {
+  type    = string
+  default = "vmbr0"
+}
+
 variable "disk_size" {
-  type = number
+  type    = number
   default = 20
 }
 

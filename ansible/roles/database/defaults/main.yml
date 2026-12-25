@@ -1,7 +1,6 @@
 ---
-mssql_sa_pass: "{{ MSSQL_SA_PASS }}"
-pg_version: "17"
-db_name: "{{ GT_DB_NAME }}"
-db_user: "{{ GT_DB_USER }}"
-db_password: "{{ GT_DB_PASS }}"
-k3s_subnet: "{{ K3S_SUBNET }}" #192.168.2.0/24
+database_mssql_edition: Express
+
+# Machines allowed to reach ports 1433 and 5432. Everything else on the LAN is dropped.
+database_allowed_sources: >-
+  {{ (groups['k3s_master'] + groups['k3s_worker']) | map('extract', hostvars, 'ansible_host') | list + db_admin_cidrs }}

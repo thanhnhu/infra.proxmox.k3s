@@ -1,34 +1,30 @@
 ---
 - name: Install dependencies
-  become: yes
   ansible.builtin.apt:
     name:
       - gnupg
       - curl
       - ca-certificates
     state: present
-    update_cache: yes
 
 - name: Import Grafana GPG key if not exists
-  become: yes
-  shell: |
+  ansible.builtin.shell: |
+    set -o pipefail
     curl -fsSL https://packages.grafana.com/gpg.key | \
     gpg --dearmor | tee /usr/share/keyrings/grafana.gpg > /dev/null
   args:
     creates: /usr/share/keyrings/grafana.gpg
+    executable: /bin/bash
 
 - name: Add Grafana repository
   ansible.builtin.apt_repository:
     repo: "deb [signed-by=/usr/share/keyrings/grafana.gpg] https://apt.grafana.com stable main"
     state: present
-  become: yes
 
 - name: Install Grafana
   ansible.builtin.apt:
     name: grafana
     state: present
-    update_cache: yes
-  become: yes
 
 - name: Change Grafana port
   ansible.builtin.lineinfile:
@@ -36,17 +32,15 @@
     regexp: '^;?http_port ='
     line: 'http_port = 4080'
   notify: Restart Grafana
-  become: yes
 
 - name: Start & Enable Grafana service
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: grafana-server
     state: started
-    enabled: yes
-  become: yes
+    enabled: true
 
 - name: Gather installed packages
-  package_facts:
+  ansible.builtin.package_facts:
 
 - name: Allow Grafana port if ufw exists
   community.general.ufw:
@@ -54,4 +48,12 @@
     port: "4080"
     proto: tcp
   when: "'ufw' in ansible_facts.packages"
-  become: yes
+
+- name: Set the admin password
+  ansible.builtin.include_tasks: password.yml
+  when: grafana_admin_password | length > 0
+
+- name: Warn that Grafana keeps its default password
+  ansible.builtin.debug:
+    msg: GRAFANA_ADMIN_PASSWORD is not set, so the Grafana login was left as it is (admin/admin on a new install).
+  when: grafana_admin_password | length == 0

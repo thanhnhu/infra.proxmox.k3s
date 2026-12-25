@@ -1,0 +1,5 @@
+---
+profile: production
+offline: true
+skip_list:
+  - yaml[comments] # Disabled blocks are written as "#- name"

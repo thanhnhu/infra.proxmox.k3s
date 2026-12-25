@@ -1,0 +1,20 @@
+---
+# Running containers keep serving while K3s itself restarts
+- name: Install the next version
+  ansible.builtin.include_tasks: install.yml
+
+- name: Wait until K3s is ready
+  ansible.builtin.include_tasks: wait.yml
+
+- name: Wait until the node runs the new version
+  ansible.builtin.shell: |
+    set -o pipefail
+    k3s kubectl get nodes -l node-role.kubernetes.io/control-plane --no-headers |
+      grep -F "$(k3s --version | awk 'NR==1 {print $3}')"
+  args:
+    executable: /bin/bash
+  register: k3s_server_node_version
+  until: k3s_server_node_version.rc == 0
+  retries: 30
+  delay: 3
+  changed_when: false

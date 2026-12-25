@@ -1,0 +1,128 @@
+#!/bin/bash
+# Managed by Ansible (roles/backup). Restore steps: docs/backup.md
+#
+#   infra-backup          back up now (the timer does this every night)
+#   infra-backup verify   restore the newest database backups into temporary databases
+set -euo pipefail
+umask 077
+export HOME=/root
+
+backup_dir={{ backup_dir }}
+keep_local={{ backup_keep_local }}
+metric=/var/lib/prometheus/node-exporter/infra-backup.prom
+. /etc/infra-backup.env
+{% if backup_databases %}
+
+# Both use the credentials that are already inside the container
+pg() { docker exec -i postgres sh -c 'cmd=$1; shift; exec "$cmd" -U "$POSTGRES_USER" "$@"' sh "$@"; }
+mssql() {
+  docker exec -i mssql sh -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+    exec $(ls /opt/mssql-tools*/bin/sqlcmd | tail -1) -C -S localhost -U sa -b -r1 -h-1 -W -Q "SET NOCOUNT ON; $1"' sh "$1"
+}
+# /var/opt/mssql/backup in the container
+mssql_dir=/opt/docker/mssql/backup
+
+dump_databases() {
+  local db
+  pg pg_dumpall --globals-only > "$1/postgres-users.sql"
+  pg psql -d postgres -Atc "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'" |
+    while read -r db; do
+      pg pg_dump -Fc -d "$db" < /dev/null > "$1/postgres-$db.dump"
+    done
+
+  # A database backup does not include the logins
+  mssql "SELECT CAST(CONCAT('CREATE LOGIN ', QUOTENAME(name), ' WITH PASSWORD = ', CONVERT(varchar(400), password_hash, 1),
+      ' HASHED, SID = ', CONVERT(varchar(200), sid, 1), ', CHECK_POLICY = OFF;') AS varchar(2000))
+    FROM sys.sql_logins WHERE name <> 'sa' AND name NOT LIKE '##%'" < /dev/null > "$1/mssql-users.sql"
+  install -d -o 10001 -g 0 -m 0770 "$mssql_dir"
+  mssql "SELECT name FROM sys.databases WHERE database_id > 4 AND state_desc = 'ONLINE'" < /dev/null | sed '/^$/d' |
+    while read -r db; do
+      rm -f "$mssql_dir/$db.bak"
+      mssql "BACKUP DATABASE [$db] TO DISK = N'/var/opt/mssql/backup/$db.bak' WITH COPY_ONLY, CHECKSUM" < /dev/null >&2
+      gzip -c "$mssql_dir/$db.bak" > "$1/mssql-$db.bak.gz"
+      rm -f "$mssql_dir/$db.bak"
+    done
+}
+
+verify() {
+  local newest file db tables
+  newest=$(ls -1d "$backup_dir"/20* | tail -1)
+  echo "Restoring $newest into temporary databases"
+
+  for file in "$newest"/postgres-*.dump; do
+    [ -e "$file" ] || continue
+    pg psql -d postgres -qc 'DROP DATABASE IF EXISTS infra_restore_test' -c 'CREATE DATABASE infra_restore_test' < /dev/null
+    pg pg_restore -d infra_restore_test --no-owner --no-privileges --exit-on-error < "$file"
+    tables=$(pg psql -d infra_restore_test -Atc "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')" < /dev/null)
+    pg psql -d postgres -qc 'DROP DATABASE infra_restore_test' < /dev/null
+    echo "OK $(basename "$file"): $tables tables"
+  done
+
+  for file in "$newest"/mssql-*.bak.gz; do
+    [ -e "$file" ] || continue
+    db=$(basename "$file" .bak.gz)
+    db=${db#mssql-}
+    install -d -o 10001 -g 0 -m 0770 "$mssql_dir"
+    gunzip -c "$file" > "$mssql_dir/infra_restore_test.bak"
+    chown 10001 "$mssql_dir/infra_restore_test.bak"
+    tables=$(mssql "
+      IF DB_ID(N'infra_restore_test') IS NOT NULL DROP DATABASE infra_restore_test;
+      DECLARE @sql nvarchar(max) = N'RESTORE DATABASE infra_restore_test
+        FROM DISK = N''/var/opt/mssql/backup/infra_restore_test.bak'' WITH CHECKSUM' + (
+          SELECT STRING_AGG(N', MOVE N' + QUOTENAME(name, '''') + N' TO N''/var/opt/mssql/data/infra_restore_test_' + CAST(file_id AS nvarchar(9)) + N'''', N'')
+          FROM sys.master_files WHERE database_id = DB_ID(N'$db'));
+      EXEC(@sql);
+      DBCC CHECKDB(infra_restore_test) WITH NO_INFOMSGS;
+      SELECT 'tables=' + CAST(COUNT(*) AS varchar(9)) FROM infra_restore_test.sys.tables;
+      DROP DATABASE infra_restore_test;" < /dev/null | sed -n 's/^tables=//p')
+    rm -f "$mssql_dir/infra_restore_test.bak"
+    echo "OK $(basename "$file"): $tables tables"
+  done
+}
+{% else %}
+dump_databases() { :; }
+verify() { echo "No database on this machine"; }
+{% endif %}
+
+backup() {
+  local target work
+  target=$backup_dir/$(date +%Y-%m-%dT%H%M%S)
+  work=$backup_dir/.incomplete
+  rm -rf "$work"
+  mkdir -p "$work"
+
+  dump_databases "$work"
+{% for path in backup_paths %}
+  tar -czf "$work/{{ path | basename }}.tar.gz" -C {{ path | dirname | quote }} {{ path | basename | quote }}
+{% endfor %}
+
+  if [ -z "$(ls -A "$work")" ]; then
+    echo "Nothing was saved. Check backup_databases and backup_paths in playbook.yml." >&2
+    exit 1
+  fi
+  # Appears under its final name only when every step worked
+  mv "$work" "$target"
+  ls -1d "$backup_dir"/20* | head -n "-$keep_local" | xargs -r rm -rf
+
+  # Once a week, prove that the backup can be restored
+  if [ "$(date +%u)" = 7 ]; then verify; fi
+
+  if [ -n "${RESTIC_REPOSITORY:-}" ]; then
+    restic cat config > /dev/null 2>&1 || restic init
+    restic unlock --quiet # Left behind if the machine went down during an earlier backup
+    restic backup --quiet --host {{ inventory_hostname }} "$target"
+    restic forget --quiet --host {{ inventory_hostname }} --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+  fi
+
+  # Read by node_exporter. The BackupTooOld alert fires when this stops moving.
+  echo "infra_backup_last_success_timestamp_seconds $(date +%s)" > "$metric.tmp"
+  chmod 0644 "$metric.tmp"
+  mv "$metric.tmp" "$metric"
+  echo "Backup finished: $target"
+}
+
+case "${1:-backup}" in
+  backup) backup ;;
+  verify) verify ;;
+  *) echo "Usage: infra-backup [backup|verify]" >&2; exit 2 ;;
+esac

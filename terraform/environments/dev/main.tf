@@ -1,131 +1,55 @@
+# Dev has its own machines, built with the same modules as prod. See docs/dev.md.
 terraform {
   backend "local" {
     path = "/opt/terraform/state/dev/terraform.tfstate"
   }
 }
 
-module "rancher" {
-  count      = 0 # disable deploy
-  source     = "../../modules/lxc"
-  node_name  = var.node_name
-  vmid       = 111
-  hostname   = "rancher"
-  template   = "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
-  cores      = 2
-  memory     = 4096
-  swap       = 0 # disable swap memory
-  disk_size  = "15"
-  storage    = "local"
-  ip         = "192.168.2.111"
-  gateway    = var.gateway
-
-  #password    = var.lxc_password
-  #ssh_key     = var.ssh_key
-  pm_host      = var.pm_host
-  pm_user      = var.pm_user
-  pm_password  = var.pm_password
-  lxc_user     = var.lxc_user
-  lxc_password = var.lxc_password
-  lxc_ssh_key  = var.lxc_ssh_key
+locals {
+  # Not the prod password, so that somebody who gets into dev does not learn it.
+  # ansible/inventories/dev/hosts.yml calculates the same value.
+  password = sha256("dev:${var.lxc_password}")
 }
 
 module "database" {
-  source     = "../../modules/lxc"
-  node_name  = var.node_name
-  vmid       = 110
-  hostname   = "database"
-  template   = "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
-  cores      = 2
-  memory     = 3072
-  swap       = 0 # disable swap memory
-  disk_size  = "32"
-  storage    = "local"
-  ip         = "192.168.2.110"
-  gateway    = var.gateway
+  source    = "../../modules/lxc"
+  node_name = var.node_name
+  vmid      = 210
+  hostname  = "database-dev"
+  cores     = 2
+  memory    = 3072 # SQL Server needs at least 2 GB
+  disk_size = 30
+  ip        = "192.168.2.210"
+  gateway   = var.gateway
+  bridge    = var.bridge
 
-  #password    = var.lxc_password
-  #ssh_key     = var.ssh_key
+  # Root in this container is not root on the Proxmox host, unlike in prod. See docs/migration.md.
+  unprivileged = true
+  unconfined   = false
+
   pm_host      = var.pm_host
   pm_user      = var.pm_user
   pm_password  = var.pm_password
   lxc_user     = var.lxc_user
-  lxc_password = var.lxc_password
+  lxc_password = local.password
   lxc_ssh_key  = var.lxc_ssh_key
-}
-
-module "k3s_master_vm" {
-  count         = 0 # disable deploy
-  vms = {
-    k3s-master  = { ip = "192.168.2.130", id = 0 }
-    #k3s-node1  = { ip = "192.168.2.131", id = 1 }
-    #k3s-node2  = { ip = "192.168.2.132", id = 2 }
-  }
-
-  source        = "../../modules/vm"
-  node_name     = var.node_name
-  vmid          = 130
-  #name         = "k3s-master"
-  template_id   = 9000
-  cores         = 4
-  memory        = 4096
-  disk_size     = 30
-  storage       = "local-lvm"
-  #ip           = "192.168.2.130"
-  gateway       = var.gateway
-
-  #pm_host      = var.pm_host
-  #pm_user      = var.pm_user
-  #pm_password  = var.pm_password
-  vm_user       = var.lxc_user
-  vm_password   = var.lxc_password
-  vm_ssh_keys   = [var.lxc_ssh_key]
 }
 
 module "k3s_master" {
-  source     = "../../modules/lxc"
-  node_name  = var.node_name
-  vmid       = 120
-  hostname   = "k3s-master"
-  template   = "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
-  cores      = 4
-  memory     = 4096
-  swap       = 0 # disable swap memory
-  disk_size  = "30"
-  storage    = "local"
-  ip         = "192.168.2.120"
-  gateway    = var.gateway
+  source    = "../../modules/vm"
+  node_name = var.node_name
+  vmid      = 220
+  vms = {
+    k3s-dev = { ip = "192.168.2.220", id = 0 }
+  }
+  template_id = 9000 # docs/extend.md
+  cores       = 2
+  memory      = 3072
+  disk_size   = 30
+  gateway     = var.gateway
+  bridge      = var.bridge
 
-  #password    = var.vm_password
-  #ssh_key     = var.ssh_key
-  pm_host      = var.pm_host
-  pm_user      = var.pm_user
-  pm_password  = var.pm_password
-  lxc_user     = var.lxc_user
-  lxc_password = var.lxc_password
-  lxc_ssh_key  = var.lxc_ssh_key
-}
-
-module "k3s_worker" {
-  count      = 0 # disable deploy
-  source     = "../../modules/lxc"
-  node_name  = var.node_name
-  vmid       = 121
-  hostname   = "k3s-worker"
-  template   = "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
-  cores      = 2
-  memory     = 2048
-  swap       = 0 # disable swap memory
-  disk_size  = "15"
-  storage    = "local"
-  ip         = "192.168.2.121"
-  gateway    = var.gateway
-
-  #password    = var.lxc_password
-  #ssh_key     = var.ssh_key
-  pm_host      = var.pm_host
-  pm_user      = var.pm_user
-  pm_password  = var.pm_password
-  lxc_user     = var.lxc_user
-  lxc_password = var.lxc_password
-  lxc_ssh_key  = var.lxc_ssh_key
+  vm_user     = var.lxc_user
+  vm_password = local.password
+  vm_ssh_keys = [var.lxc_ssh_key]
 }

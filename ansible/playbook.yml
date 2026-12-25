@@ -1,66 +1,101 @@
-- hosts: all
-  gather_facts: no
+---
+- name: Check secrets and connections
+  hosts: all
+  gather_facts: false
   tasks:
+    - name: Stop if a required secret is missing
+      ansible.builtin.assert:
+        that: lookup('env', item) | length > 0
+        fail_msg: "{{ item }} is empty. Add it to GitHub Secrets or map it in .github/workflows/infra-cd.yml."
+        quiet: true
+      loop:
+        - LXC_USER
+        - LXC_PASSWORD
+        - PM_HOST
+        - PM_USER
+        - PM_PASSWORD
+        - GHCR_TOKEN
+        - CF_TUNNEL_ID
+        - CF_TUNNEL_JSON
+        - MSSQL_SA_PASS
+        - GT_DB_HOST
+        - GT_DB_NAME
+        - GT_DB_USER
+        - GT_DB_PASS
+        - LF_DB_CONNECTIONSTRINGS
+      run_once: true
+      delegate_to: localhost
+
     - name: Health Check SSH
-      wait_for_connection:
+      ansible.builtin.wait_for_connection:
         timeout: 30
 
-# Install Cloudflared on Proxmox host (or GitHub Runner server)
-- hosts: proxmox_host
-  become: yes
-  roles:
-    - cloudflare_tunnel
-    #- rancher
-
-- hosts: all
-  become: yes
+# `shared` = machines that only the prod deployment changes. See inventories/dev/hosts.yml
+- name: Install base packages
+  hosts: all:!proxmox_host:!shared
+  become: true
   roles:
     - common
 
-# Install on GitHub Runner (localhost)
-- hosts: localhost
-  connection: local
-  become: yes
+- name: Set up the GitHub Runner (tunnel, monitoring, tools)
+  hosts: runner:!shared
+  become: true
   roles:
+    - cloudflare_tunnel
     - docker
     - helm
     - prometheus
     - grafana
-    #- semaphore
+    #- semaphore # Not used yet. Remove the first "#" to run it here, on github-runner
+    - role: backup
+      backup_paths:
+        - /opt/terraform/state
 
-#- hosts: rancher
-  #become: yes
-  #roles:
-    #- rancher
-
-- hosts: database
-  become: yes
+- name: Set up the databases
+  hosts: database_server
+  become: true
   roles:
     - docker
     - database
+    - role: backup
+      backup_databases: true
 
-- hosts: k3s_master
-  become: yes
+- name: Set up the K3s master
+  hosts: k3s_master
+  become: true
   roles:
     - k3s_server
 
-#- hosts: k3s_worker
-  #become: yes
-  #roles:
-    #- k3s_agent
+# After the master, because a worker must not be newer. One at a time, so the others keep running the apps.
+- name: Set up the K3s workers, if there are any
+  hosts: k3s_worker
+  serial: 1
+  become: true
+  roles:
+    - k3s_agent
 
-#- hosts: k3s_deploy
-  #become: yes
-  #roles:
-    #- k3s_deploy
-
-- hosts: argocd_deploy
-  become: yes
+- name: Deploy ArgoCD and the apps
+  hosts: argocd_deploy
+  become: true
   roles:
     - argocd
+  tasks:
+    - name: Run a second tunnel connector in K3s
+      ansible.builtin.include_role:
+        name: cloudflare_tunnel
+        tasks_from: k3s
+      when: "'dev' not in group_names" # Dev is reached through the tunnel of prod
+
+- name: Monitor every machine, including the Proxmox host
+  hosts: all:!shared
+  become: true
+  roles:
+    - role: node_exporter
+      when: "'dev' not in group_names"
 
 # Clean unused images/files
-- hosts: all
-  become: yes
+- name: Clean up
+  hosts: all:!proxmox_host:!shared
+  become: true
   roles:
     - cleanup

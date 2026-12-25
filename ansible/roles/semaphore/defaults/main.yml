@@ -1,0 +1,3 @@
+---
+semaphore_admin_user: "{{ lookup('env', 'LXC_USER') }}"
+semaphore_admin_password: "{{ lookup('env', 'LXC_PASSWORD') }}"

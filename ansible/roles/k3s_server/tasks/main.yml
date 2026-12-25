@@ -1,113 +1,45 @@
 ---
+- name: Provide /dev/kmsg
+  ansible.builtin.import_tasks: kmsg.yml
+
+- name: Look for K3s
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_server_binary
+
 - name: Install K3s Master
-  shell: |
-    curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable-network-policy --node-ip=192.168.2.120" sh -
-  args:
-    creates: /usr/local/bin/k3s
+  ansible.builtin.include_tasks: install.yml
+  vars:
+    k3s_server_target: "{{ k3s_version }}"
+  when: not k3s_server_binary.stat.exists
 
-- name: Fix /dev/kmsg only if missing and restart K3s
-  block:
-    - name: Check if /dev/kmsg exists
-      ansible.builtin.stat:
-        path: /dev/kmsg
-      register: dev_kmsg
+- name: Start K3s, and restart it if /dev/kmsg was missing
+  ansible.builtin.service:
+    name: k3s
+    state: "{{ 'restarted' if k3s_server_kmsg is changed else 'started' }}"
+    enabled: true
 
-    - name: Create symlink for /dev/kmsg if missing
-      ansible.builtin.file:
-        src: /dev/console
-        dest: /dev/kmsg
-        state: link
-      when: not dev_kmsg.stat.exists
+- name: Wait until K3s is ready
+  ansible.builtin.include_tasks: wait.yml
 
-    - name: Restart K3s service
-      ansible.builtin.service:
-        name: k3s
-        state: restarted
-
-  become: yes
-
-- name: Wait for K3s API server to be responsive
-  ansible.builtin.wait_for:
-    host: "{{ ansible_host }}"
-    port: 6443
-    delay: 10
-    timeout: 300
-    state: started
-
-- name: Wait for k3s.yaml to exist
-  ansible.builtin.wait_for:
-    path: /etc/rancher/k3s/k3s.yaml
-    timeout: 60
-
-- name: Wait for K3s service to be fully Active
-  ansible.builtin.command: systemctl is-active k3s
-  register: k3s_status
-  until: k3s_status.stdout == "active"
-  retries: 10
-  delay: 10
+- name: Check the installed version
+  ansible.builtin.command: k3s --version
+  register: k3s_server_installed
   changed_when: false
-  ignore_errors: yes
 
-- name: Debug and Stop if K3s failed to start
-  block:
-    - name: Get K3s Logs for Debugging
-      command: journalctl -u k3s -n 50
-      register: k3s_logs
-      changed_when: false
-
-    - name: Show K3s Logs in Console
-      debug:
-        var: k3s_logs.stdout_lines
-
-    - name: STOP PLAYBOOK - K3s is not healthy
-      ansible.builtin.fail:
-        msg: "K3s failed to reach 'active' state. Check logs above for details."
-  when: k3s_status.stdout != "active"
-
-- name: Wait for API to stabilize
-  pause:
-    seconds: 30
-
-- name: Debug K3s Port
-  shell: netstat -tulpn | grep 6443
-  register: port_check
-  ignore_errors: yes
-
-- name: Show Port Status
-  debug:
-    var: port_check.stdout
-
-- name: Ensure app namespaces exist
-  kubernetes.core.k8s:
-    name: "{{ item }}"
-    kind: Namespace
-    state: present
-    #host: https://127.0.0.1:6443
-    kubeconfig: /etc/rancher/k3s/k3s.yaml
-    verify_ssl: false
-  become: yes
-  loop: "{{ app_namespaces }}" # Loop from group_vars
-  register: ns_create
-  until: ns_create is succeeded
-  retries: 3
-  delay: 10
-
-- name: Create GHCR image pull secrets in each namespace
-  kubernetes.core.k8s:
-    state: present
-    # Point the right K3s config file
-    kubeconfig: /etc/rancher/k3s/k3s.yaml
-    definition:
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: "{{ ghcr_secret_name }}"
-        namespace: "{{ item }}"
-      type: kubernetes.io/dockerconfigjson
-      data:
-        .dockerconfigjson: "{{ { 'auths': { 'ghcr.io': { 'auth': (ghcr_user + ':' + ghcr_token) | b64encode } } } | to_json | b64encode }}"
-  become: yes
-  loop: "{{ app_namespaces }}" # Loop from group_vars
+# Kubernetes only supports going up one minor version at a time: 1.35, then 1.36, then 1.37
+- name: Upgrade K3s step by step
+  ansible.builtin.include_tasks: upgrade.yml
+  loop: >-
+    {{ range(k3s_server_from.split('.')[1] | int + 1, k3s_version.split('.')[1] | int)
+       | map('string') | map('regex_replace', '^', 'v1.') | list + [k3s_version] }}
+  loop_control:
+    loop_var: k3s_server_target
+  vars:
+    k3s_server_from: "{{ k3s_server_installed.stdout.split()[2] }}"
+  when:
+    - k3s_version | length > 0
+    - k3s_server_from is version(k3s_version, '<')
 
 - name: Fetch and Fix Kubeconfig from K3s Master to GitHub Runner
   block:
@@ -115,12 +47,28 @@
       # Point the right K3s config file
       ansible.builtin.slurp:
         src: /etc/rancher/k3s/k3s.yaml
-      register: kubeconfig_raw
-      become: yes
+      register: k3s_server_kubeconfig
+      no_log: true
+
+    - name: Create the kubeconfig folder on the Runner
+      ansible.builtin.file:
+        path: "{{ kubeconfig_path | dirname }}"
+        state: directory
+        owner: "{{ lookup('pipe', 'id -un') }}"
+        mode: "0700"
+      delegate_to: "{{ runner_host }}"
 
     - name: Save fixed Kubeconfig to Runner
       ansible.builtin.copy:
-        content: "{{ kubeconfig_raw.content | b64decode | replace('127.0.0.1', ansible_host) }}"
-        dest: /tmp/k3s.yaml
-        mode: '0644'
-      delegate_to: localhost
+        content: "{{ k3s_server_kubeconfig.content | b64decode | replace('127.0.0.1', hostvars[inventory_hostname].ansible_host) }}"
+        dest: "{{ kubeconfig_path }}"
+        owner: "{{ lookup('pipe', 'id -un') }}"
+        mode: "0600"
+      delegate_to: "{{ runner_host }}"
+      no_log: true
+
+    - name: Remove the old world-readable copy
+      ansible.builtin.file:
+        path: /tmp/k3s.yaml
+        state: absent
+      delegate_to: "{{ runner_host }}"

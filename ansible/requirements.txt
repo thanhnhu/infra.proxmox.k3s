@@ -1,0 +1,2 @@
+# The full package: it includes every collection the roles use
+ansible==15.1.0

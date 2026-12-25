@@ -1,5 +1,19 @@
-- name: Install Helm on GitHub runner host
-  shell: |
-    curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+---
+- name: Check the installed version
+  ansible.builtin.command: /usr/local/bin/helm version --template {% raw %}{{.Version}}{% endraw %}
+  register: helm_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install Helm {{ helm_version }}
+  ansible.builtin.shell: |
+    set -o pipefail
+    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-{{ helm_major }} | bash
   args:
-    creates: /usr/local/bin/helm
+    executable: /bin/bash
+  environment:
+    DESIRED_VERSION: "{{ 'v' ~ helm_version if helm_version | length > 0 else '' }}"
+  vars:
+    helm_major: "{{ helm_version.split('.') | first if helm_version | length > 0 else 3 }}"
+  when: helm_installed.rc != 0 or (helm_version | length > 0 and helm_installed.stdout != 'v' ~ helm_version)
+  changed_when: true

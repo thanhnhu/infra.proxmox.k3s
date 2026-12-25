@@ -1,0 +1,74 @@
+{% set config = lookup('ansible.builtin.template', 'config.yml.j2') %}
+{% set credentials = tunnel_json | b64decode %}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudflared
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+data:
+  config.yml: {{ config | b64encode }}
+  {{ tunnel_id }}.json: {{ credentials | b64encode }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+  labels:
+    app: cloudflared
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudflared
+  template:
+    metadata:
+      labels:
+        app: cloudflared
+      annotations:
+        checksum/config: {{ (config ~ credentials) | hash('sha256') }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:{{ cloudflare_tunnel_version }}
+          args: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "--config", "/etc/cloudflared/config.yml", "run"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 2000
+          # Ready only while connected to Cloudflare
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 2000
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/cloudflared
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: cloudflared
+            defaultMode: 0440

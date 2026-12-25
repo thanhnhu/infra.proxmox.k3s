@@ -1,125 +1,103 @@
 ---
-- name: Fetch and Fix Kubeconfig from K3s Master to GitHub Runner
-  block:
-    - name: Slurp kubeconfig from Master
-      # Point the right K3s config file
-      ansible.builtin.slurp:
-        src: /etc/rancher/k3s/k3s.yaml
-      register: kubeconfig_raw
-      become: yes
+- name: Ensure app namespaces exist
+  kubernetes.core.k8s:
+    name: "{{ item }}"
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ kubeconfig_path }}"
+  loop: "{{ app_namespaces }}" # Loop from group_vars
+  delegate_to: "{{ runner_host }}"
 
-    - name: Save fixed Kubeconfig to Runner
-      ansible.builtin.copy:
-        content: "{{ kubeconfig_raw.content | b64decode | replace('127.0.0.1', ansible_host) }}"
-        dest: /tmp/k3s.yaml
-        mode: '0644'
-      delegate_to: localhost
-
-- name: Add ArgoCD Helm Repository
-  kubernetes.core.helm_repository:
-    name: argo
-    repo_url: "https://argoproj.github.io/argo-helm"
-  delegate_to: localhost
+- name: Create GHCR image pull secrets in each namespace
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: "{{ kubeconfig_path }}"
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: "{{ ghcr_secret_name }}"
+        namespace: "{{ item }}"
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: "{{ {'auths': {'ghcr.io': {'auth': (ghcr_user ~ ':' ~ ghcr_token) | b64encode}}} | to_json | b64encode }}"
+  loop: "{{ app_namespaces }}" # Loop from group_vars
+  delegate_to: "{{ runner_host }}"
+  no_log: true
 
 - name: Install ArgoCD using Helm
   kubernetes.core.helm:
+    kubeconfig: "{{ kubeconfig_path }}"
     name: argocd
-    chart_ref: argo/argo-cd
-    chart_version: 7.3.11 # Stable version
+    chart_repo_url: https://argoproj.github.io/argo-helm
+    chart_ref: argo-cd
+    chart_version: "{{ argocd_chart_version }}"
     release_namespace: argocd
     create_namespace: true
-    kubeconfig: "/tmp/k3s.yaml"
-    values:
-      server:
-        extraArgs: ["--insecure"] # If run after Ingress/Traefik
-  delegate_to: localhost
-
-- name: Ensure namespace giveandtake exists
-  kubernetes.core.k8s:
-    name: giveandtake
-    kind: Namespace
-    state: present
-    kubeconfig: "/tmp/k3s.yaml"
-  delegate_to: localhost
-
-- name: Deploy all localfriends secrets to k3s
-  kubernetes.core.k8s:
-    kubeconfig: "/tmp/k3s.yaml"
-    state: present
-    definition: "{{ item }}"
-  with_items:
-    # Env vars from GitHub Secrets
-    - apiVersion: v1
-      kind: Secret
-      metadata:
-        name: localfriends-secrets
-        namespace: localfriends
-      stringData:
-        ConnectionStrings__DefaultConnection: "{{ LF_DB_CONNECTIONSTRINGS }}"
-        Authentication__Facebook__AppId: "{{ FB_APP_ID }}"
-        Authentication__Facebook__AppSecret: "{{ FB_APP_SECRET }}"
-        Authentication__Google__ClientId: "{{ GOOGLE_CLIENT_ID }}"
-        Authentication__Google__ClientSecret: "{{ GOOGLE_CLIENT_SECRET }}"
-        GOOGLE_MAPS_API_KEY: "{{ GOOGLE_MAPS_API_KEY }}"
-        Email__Enabled: "{{ LF_EMAIL_ENABLED | default('true', true) }}"
-        Email__Host: "{{ LF_EMAIL_HOST | default('smtp.gmail.com', true) }}"
-        Email__Port: "{{ LF_EMAIL_PORT | default('587', true) }}"
-        Email__Username: "{{ LF_EMAIL_USERNAME }}"
-        Email__Password: "{{ LF_EMAIL_PASSWORD }}"
-        Email__From: "{{ LF_EMAIL_FROM | default(LF_EMAIL_USERNAME, true) }}"
-        config.json: >-
-          {"googleMapsApiKey":"{{ GOOGLE_MAPS_API_KEY }}","facebookAppId":"{{ FB_APP_ID }}","googleClientId":"{{ GOOGLE_CLIENT_ID }}"}
-      data: {}
-  delegate_to: localhost
-
-- name: Deploy all GiveAndTake secrets to k3s
-  kubernetes.core.k8s:
-    kubeconfig: "/tmp/k3s.yaml"
-    state: present
-    definition: "{{ item }}"
-  with_items:
-    # Env vars from GitHub Secrets
-    - apiVersion: v1
-      kind: Secret
-      metadata:
-        name: giveandtake-secrets
-        namespace: giveandtake
-      stringData:
-        DB_HOST: "{{ GT_DB_HOST }}"
-        DB_PORT: "5432"
-        DB_NAME: "{{ GT_DB_NAME }}"
-        DB_USER: "{{ GT_DB_USER }}"
-        DB_PASSWORD: "{{ GT_DB_PASS }}"
-        STORAGE_TYPE: "cloudinary"
-        CLOUDINARY_CLOUD_NAME: "{{ GT_CLOUDINARY_CLOUD_NAME }}"
-        CLOUDINARY_API_KEY: "{{ GT_CLOUDINARY_API_KEY }}"
-        CLOUDINARY_API_SECRET: "{{ GT_CLOUDINARY_API_SECRET }}"
-        RUN_MIGRATIONS: "true"
-        EMAIL_ENABLED: "{{ GT_EMAIL_ENABLED | default('true') }}"
-        EMAIL_HOST: "{{ GT_EMAIL_HOST | default('smtp.gmail.com') }}"
-        EMAIL_PORT: "{{ GT_EMAIL_PORT | default('587') }}"
-        EMAIL_USERNAME: "{{ GT_EMAIL_USERNAME }}"
-        EMAIL_PASSWORD: "{{ GT_EMAIL_PASSWORD }}"
-        EMAIL_FROM: "{{ GT_EMAIL_FROM | default(GT_EMAIL_USERNAME) }}"
-  delegate_to: localhost
+    values: "{{ argocd_values }}"
+    wait: true
+    timeout: 10m0s
+  delegate_to: "{{ runner_host }}"
 
 - name: Deploy ArgoCD K3s Ingress
   kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig_path }}"
     state: present
-    kubeconfig: "/tmp/k3s.yaml"
-    definition: "{{ lookup('template', 'ingress.yaml.j2') }}"
-  delegate_to: localhost
+    template: ingress.yaml.j2
+  delegate_to: "{{ runner_host }}"
 
-- name: Deploy localfriends app to ArgoCD (The GitOps part)
+# Kept in a Secret instead of the repoURL, which ArgoCD shows in its UI, logs and history
+- name: Give ArgoCD access to this repository
   kubernetes.core.k8s:
-    kubeconfig: "/tmp/k3s.yaml"
+    kubeconfig: "{{ kubeconfig_path }}"
     state: present
-    definition: "{{ lookup('template', 'app-localfriends.yml.j2') }}"
-  delegate_to: localhost
+    force: true # Replace, so the token goes away once the deploy key is used
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: infra-repo
+        namespace: argocd
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      stringData: "{{ argocd_repo_ssh if argocd_repo_ssh_key | length > 0 else argocd_repo_https }}"
+  vars:
+    argocd_repo_ssh:
+      type: git
+      url: "{{ argocd_repo_url }}"
+      sshPrivateKey: "{{ argocd_repo_ssh_key | trim }}\n"
+    argocd_repo_https:
+      type: git
+      url: "{{ argocd_repo_url }}"
+      username: x-access-token
+      password: "{{ ghcr_token }}"
+  delegate_to: "{{ runner_host }}"
+  no_log: true
 
-- name: Deploy giveandtake app to ArgoCD (The GitOps part)
+- name: Deploy app secrets to k3s
   kubernetes.core.k8s:
-    kubeconfig: "/tmp/k3s.yaml"
+    kubeconfig: "{{ kubeconfig_path }}"
     state: present
-    definition: "{{ lookup('template', 'app-giveandtake.yml.j2') }}"
-  delegate_to: localhost
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: "{{ item.name }}-secrets"
+        namespace: "{{ item.name }}"
+      stringData: "{{ argocd_app_secrets }}"
+  loop: "{{ argocd_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  delegate_to: "{{ runner_host }}"
+  no_log: true
+
+- name: Deploy apps to ArgoCD (The GitOps part)
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig_path }}"
+    state: present
+    template: app.yml.j2
+  loop: "{{ argocd_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  delegate_to: "{{ runner_host }}"
+  no_log: true

@@ -1,0 +1,49 @@
+# Defaults for every app. Per-app values are in helm/values/<app>.yaml.
+imagePullSecrets:
+  - name: k3s-ghcr-pull-secret
+
+# Secret created by Ansible (roles/argocd) for this app
+secretName: ""
+# Hash of that secret, set by Ansible. A new value restarts the pods that use it.
+secretChecksum: ""
+
+backend:
+  repository: ""
+  tag: latest
+  port: 8080
+  replicaCount: 1
+  # Path that returns 2xx/3xx once the app can serve traffic
+  healthPath: /health
+  # Load secretName as environment variables
+  envFromSecret: true
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+
+frontend:
+  repository: ""
+  tag: latest
+  port: 80
+  replicaCount: 1
+  healthPath: /
+  envFromSecret: false
+  # Mount one key of secretName as a file: { key: config.json, mountPath: /path/config.json }
+  configFile: {}
+  # nginx serving static files
+  resources:
+    limits:
+      cpu: 200m
+      memory: 128Mi
+    requests:
+      cpu: 25m
+      memory: 32Mi
+
+ingress:
+  host: ""
+  # Paths sent to the backend. Everything else goes to the frontend.
+  backendPaths:
+    - /api

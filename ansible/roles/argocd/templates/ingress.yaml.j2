@@ -7,7 +7,7 @@ metadata:
     traefik.ingress.kubernetes.io/router.entrypoints: web
 spec:
   rules:
-    - host: argocd.vfriends.info
+    - host: {{ argocd_host }}
       http:
         paths:
           - path: /

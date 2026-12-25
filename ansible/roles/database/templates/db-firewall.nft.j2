@@ -1,0 +1,12 @@
+# Managed by Ansible. Runs before Docker's port forwarding, so it also covers published ports.
+table inet db_firewall
+delete table inet db_firewall
+
+table inet db_firewall {
+  chain prerouting {
+    type filter hook prerouting priority raw; policy accept;
+    iifname != "{{ ansible_facts.default_ipv4.interface }}" accept
+    tcp dport { 1433, 5432 } ip saddr { {{ database_allowed_sources | join(', ') }} } accept
+    tcp dport { 1433, 5432 } drop
+  }
+}

@@ -1,0 +1,26 @@
+# local.friends: vfriends.info
+# The tags are updated by .github/workflows/release.yml
+secretName: localfriends-secrets
+
+backend:
+  repository: ghcr.io/thanhnhu/localfriends-be
+  tag: "latest"
+  port: 5000
+  # "/" only redirects to Swagger. Add a real /health endpoint to the app and use it here
+  # before turning Swagger off, otherwise every probe fails and the pod restarts forever.
+  healthPath: /
+
+frontend:
+  repository: ghcr.io/thanhnhu/localfriends-fe
+  tag: "latest"
+  port: 80
+  configFile:
+    key: config.json
+    mountPath: /usr/share/nginx/html/assets/config.json
+
+ingress:
+  host: vfriends.info
+  backendPaths:
+    - /api
+    - /swagger
+    - /notificationHub

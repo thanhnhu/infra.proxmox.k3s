@@ -1,68 +1,115 @@
 ---
+# The Debian packages of node_exporter and Alertmanager share this user and refuse to install when it is not
+# a system user. Earlier versions of this repo created a normal one.
+- name: Check the prometheus user
+  ansible.builtin.command: id -u prometheus
+  register: prometheus_old_uid
+  changed_when: false
+  failed_when: false
+
+- name: Remove the old user
+  when: prometheus_old_uid.stdout | int >= 1000
+  block:
+    - name: Stop Prometheus
+      ansible.builtin.systemd_service:
+        name: prometheus
+        state: stopped
+
+    - name: Delete the user
+      ansible.builtin.user:
+        name: prometheus
+        state: absent
+
+    - name: Delete the group
+      ansible.builtin.group:
+        name: prometheus
+        state: absent
+
 - name: Create group prometheus
-  group:
+  ansible.builtin.group:
     name: prometheus
-    state: present
+    system: true
 
 - name: Create user prometheus (no login, no home)
-  user:
+  ansible.builtin.user:
     name: prometheus
     group: prometheus
+    system: true
     shell: /sbin/nologin
-    create_home: no
+    create_home: false
 
-- name: Create config/data folders
-  file:
+- name: Give the files of the old user to the new one
+  ansible.builtin.file:
     path: "{{ item }}"
     state: directory
     owner: prometheus
     group: prometheus
-  with_items:
+    recurse: true
+  loop:
+    - /etc/prometheus
+    - /var/lib/prometheus
+  when: prometheus_old_uid.stdout | int >= 1000
+
+- name: Create config/data folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: prometheus
+    group: prometheus
+    mode: "0755"
+  loop:
     - /etc/prometheus
     - /var/lib/prometheus
 
-- name: Download Prometheus binary
-  unarchive:
-    src: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz"
-    dest: /tmp
-    remote_src: yes
+- name: Check the installed version
+  ansible.builtin.command: /usr/local/bin/prometheus --version
+  register: prometheus_installed
+  failed_when: false
+  changed_when: false
 
-- name: Copy binary into /usr/local/bin
-  copy:
-    src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
-    dest: "/usr/local/bin/{{ item }}"
-    mode: '0755'
-    owner: prometheus
-    group: prometheus
-    remote_src: yes
-  with_items:
-    - prometheus
-    - promtool
+- name: Install Prometheus {{ prometheus_version }}
+  when: ('version ' ~ prometheus_version ~ ' ') not in prometheus_installed.stdout | default('')
+  block:
+    - name: Download Prometheus
+      ansible.builtin.get_url:
+        url: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz"
+        dest: /tmp/prometheus.tar.gz
+        checksum: "{{ prometheus_checksum }}"
+        mode: "0644"
 
-- name: Copy default config and web UI libraries
-  copy:
-    src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
-    dest: /etc/prometheus/
-    owner: prometheus
-    group: prometheus
-    remote_src: yes
-  with_items:
-    - consoles
-    - console_libraries
-    - prometheus.yml
+    - name: Extract binaries into /usr/local/bin
+      ansible.builtin.unarchive:
+        src: /tmp/prometheus.tar.gz
+        dest: /usr/local/bin
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+        extra_opts:
+          - --strip-components=1
+          - "prometheus-{{ prometheus_version }}.linux-amd64/prometheus"
+          - "prometheus-{{ prometheus_version }}.linux-amd64/promtool"
+      notify: Restart Prometheus
+
+    - name: Remove the download
+      ansible.builtin.file:
+        path: /tmp/prometheus.tar.gz
+        state: absent
 
 - name: Create systemd service file for Prometheus
-  template:
+  ansible.builtin.template:
     src: prometheus.service.j2
     dest: /etc/systemd/system/prometheus.service
+    mode: "0644"
   notify: Restart Prometheus
 
-- name: Start & Enable Prometheus service
-  systemd:
-    name: prometheus
-    state: started
-    enabled: yes
-    daemon_reload: yes
+- name: Write alert rules
+  ansible.builtin.copy:
+    src: rules.yml
+    dest: /etc/prometheus/rules.yml
+    mode: "0644"
+    validate: promtool check rules %s
+  notify: Reload Prometheus
 
 - name: Config prometheus.yml file from template
   ansible.builtin.template:
@@ -70,42 +117,17 @@
     dest: /etc/prometheus/prometheus.yml
     owner: prometheus
     group: prometheus
-    mode: '0644'
+    mode: "0644"
+    validate: promtool check config %s
   notify: Reload Prometheus # Call handler to update config without restart service
 
-- name: Download Node Exporter (used to collect data)
-  ansible.builtin.unarchive:
-    src: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
-    dest: /tmp
-    remote_src: yes
-
-- name: Copy binary into /usr/local/bin
-  ansible.builtin.copy:
-    src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64/node_exporter"
-    dest: "/usr/local/bin/node_exporter"
-    mode: '0755'
-    owner: root
-    group: root
-    remote_src: yes
-
-- name: Create Systemd Service for Node Exporter
-  ansible.builtin.copy:
-    dest: /etc/systemd/system/node_exporter.service
-    content: |
-      [Unit]
-      Description=Node Exporter
-      After=network.target
-
-      [Service]
-      User=prometheus
-      ExecStart=/usr/local/bin/node_exporter
-
-      [Install]
-      WantedBy=multi-user.target
-
-- name: Start Node Exporter
-  ansible.builtin.systemd:
-    name: node_exporter
+- name: Start & Enable Prometheus service
+  ansible.builtin.systemd_service:
+    name: prometheus
     state: started
-    enabled: yes
-    daemon_reload: yes
+    enabled: true
+    daemon_reload: true
+
+- name: Mail the alerts
+  ansible.builtin.include_tasks: alertmanager.yml
+  when: prometheus_send_mail

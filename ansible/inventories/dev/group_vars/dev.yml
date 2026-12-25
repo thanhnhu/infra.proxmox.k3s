@@ -1,0 +1,37 @@
+---
+# What dev does differently from prod. Everything else comes from ansible/group_vars/all.
+kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/k3s-dev.yaml"
+
+argocd_host: argocd-dev.vfriends.info
+argocd_revision: dev # Branch
+argocd_dev_values: true # Also read helm/values/dev/<app>.yaml
+
+# Passwords are calculated from the prod ones, so dev needs no secrets of its own. It does not work the other
+# way round: somebody who gets into dev cannot calculate the prod passwords.
+mssql_sa_password: "Dev-{{ ('dev:' ~ lookup('env', 'MSSQL_SA_PASS')) | hash('sha256') }}"
+gt_db_host: "{{ hostvars[groups['database_server'] | first].ansible_host }}"
+gt_db_admin_password: "{{ ('dev:' ~ lookup('env', 'GT_DB_PASS')) | hash('sha256') }}"
+gt_app_db_password: "{{ ('dev-app:' ~ lookup('env', 'GT_DB_PASS')) | hash('sha256') }}"
+lf_db_connection_string: >-
+  Data Source={{ gt_db_host }};Initial Catalog=amiSvietApi;User ID=sa;Password={{ mssql_sa_password }};
+  MultipleActiveResultSets=true;TrustServerCertificate=True;
+
+# Dev data is not worth storage outside the house
+backup_s3_endpoint: ""
+
+# Nothing that reaches real users
+argocd_secret_overrides:
+  localfriends:
+    # The image contains a key. With the same key, a login made in dev would also work in prod.
+    JWT__Key: "{{ ('jwt:' ~ mssql_sa_password) | hash('sha256') }}"
+    Email__Enabled: "false"
+    Email__Username: ""
+    Email__Password: ""
+  giveandtake:
+    STORAGE_TYPE: local # Images stay in the pod and are gone after the next release
+    CLOUDINARY_CLOUD_NAME: ""
+    CLOUDINARY_API_KEY: ""
+    CLOUDINARY_API_SECRET: ""
+    EMAIL_ENABLED: "false"
+    EMAIL_USERNAME: ""
+    EMAIL_PASSWORD: ""

@@ -1,0 +1,88 @@
+{{- range $name := list "backend" "frontend" }}
+{{- $app := get $.Values $name }}
+{{- $usesSecret := or $app.envFromSecret $app.configFile }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+  labels:
+    app: {{ $name }}
+spec:
+  replicas: {{ $app.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+      {{- if and $usesSecret $.Values.secretChecksum }}
+      annotations:
+        checksum/secret: {{ $.Values.secretChecksum | quote }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false # The apps do not talk to Kubernetes
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $app.repository }}:{{ $app.tag }}"
+          imagePullPolicy: {{ ternary "Always" "IfNotPresent" (eq $app.tag "latest") }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          {{- if $app.envFromSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ required "secretName is required" $.Values.secretName }}
+          {{- end }}
+          ports:
+            - containerPort: {{ $app.port }}
+          # Backends run migrations before they listen, so allow up to 5 minutes to start
+          startupProbe:
+            httpGet:
+              path: {{ $app.healthPath }}
+              port: {{ $app.port }}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          # The old pod keeps serving until the new one passes this
+          readinessProbe:
+            httpGet:
+              path: {{ $app.healthPath }}
+              port: {{ $app.port }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: {{ $app.healthPath }}
+              port: {{ $app.port }}
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Traefik needs up to 2 seconds to notice that a pod is being replaced. Without this wait,
+          # requests sent to it in the meantime fail.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            {{- toYaml $app.resources | nindent 12 }}
+          {{- with $app.configFile }}
+          volumeMounts:
+            - name: config-file
+              mountPath: {{ .mountPath }}
+              subPath: {{ .key }}
+          {{- end }}
+      {{- with $app.configFile }}
+      volumes:
+        - name: config-file
+          secret:
+            secretName: {{ required "secretName is required" $.Values.secretName }}
+            items:
+              - key: {{ .key }}
+                path: {{ .key }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,13 @@
+---
+# k3s_server_target: a full version (v1.37.4+k3s1), the newest of a minor (v1.36), or empty for the newest of all
+- name: Install K3s {{ k3s_server_target }}
+  ansible.builtin.shell: |
+    set -o pipefail
+    curl -sfL https://get.k3s.io | sh -
+  args:
+    executable: /bin/bash
+  environment:
+    INSTALL_K3S_EXEC: "server --disable-network-policy --node-ip={{ ansible_host }}"
+    INSTALL_K3S_VERSION: "{{ k3s_server_target if '+' in k3s_server_target else '' }}"
+    INSTALL_K3S_CHANNEL: "{{ 'stable' if k3s_server_target in ['', k3s_version] else k3s_server_target }}"
+  changed_when: true

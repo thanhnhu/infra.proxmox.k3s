@@ -1,0 +1,11 @@
+---
+# What to back up on this host. Set in playbook.yml.
+backup_databases: false # Every database of the postgres and mssql containers
+backup_paths: [] # Folders, e.g. the Terraform state
+
+backup_dir: /var/backups/infra
+backup_keep_local: 7
+
+backup_offsite: >-
+  {{ backup_s3_endpoint | length > 0 and backup_s3_bucket | length > 0 and backup_s3_access_key | length > 0
+     and backup_s3_secret_key | length > 0 and backup_encryption_password | length > 0 }}

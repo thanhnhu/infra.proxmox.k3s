@@ -1,0 +1,19 @@
+# GiveAndTake: give.vfriends.info
+# The tags are updated by .github/workflows/release.yml
+secretName: giveandtake-secrets
+
+backend:
+  repository: ghcr.io/thanhnhu/giveandtake-be
+  tag: "latest"
+  port: 8090
+  healthPath: /health
+
+frontend:
+  repository: ghcr.io/thanhnhu/giveandtake-fe
+  tag: "latest"
+  port: 8091
+
+ingress:
+  host: give.vfriends.info
+  backendPaths:
+    - /api

@@ -1,0 +1,12 @@
+---
+# A second connector for the same tunnel, so the sites stay online when the runner is down.
+# The one on the runner stays: it is the way back in (Proxmox UI) when K3s is down.
+- name: Run cloudflared in K3s
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig_path }}"
+    state: present
+    definition: "{{ lookup('ansible.builtin.template', 'k3s.yml.j2') | from_yaml_all | list }}"
+  vars:
+    cloudflare_tunnel_runner_address: "{{ hostvars[runner_host].ansible_facts.default_ipv4.address }}"
+  delegate_to: "{{ runner_host }}"
+  no_log: true

@@ -1,6 +1,6 @@
 ---
 - name: Install dependencies for Docker
-  apt:
+  ansible.builtin.apt:
     name:
       - apt-transport-https
       - ca-certificates
@@ -8,27 +8,34 @@
       - gnupg
       - lsb-release
     state: present
-    update_cache: yes
 
-- name: Download Docker installation script
-  get_url:
-    url: https://get.docker.com
-    dest: /tmp/get-docker.sh
-    mode: '0755'
+- name: Check if Docker is already installed
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: docker_binary
 
-- name: Run Docker installation script
-  shell: /tmp/get-docker.sh
-  args:
-    creates: /usr/bin/docker
+- name: Install Docker
+  when: not docker_binary.stat.exists
+  block:
+    - name: Download Docker installation script
+      ansible.builtin.get_url:
+        url: https://get.docker.com
+        dest: /tmp/get-docker.sh
+        mode: "0755"
+
+    - name: Run Docker installation script
+      ansible.builtin.command: /tmp/get-docker.sh
+      args:
+        creates: /usr/bin/docker
 
 - name: Ensure Docker is started and enabled
-  service:
+  ansible.builtin.service:
     name: docker
     state: started
-    enabled: yes
+    enabled: true
 
 - name: Add user to docker group
-  user:
+  ansible.builtin.user:
     name: "{{ ansible_user }}"
     groups: docker
-    append: yes
+    append: true

@@ -1,0 +1,73 @@
+---
+# Earlier versions of this repo copied a binary by hand on the runner. It holds the same port.
+- name: Check for the old manual install
+  ansible.builtin.stat:
+    path: /etc/systemd/system/node_exporter.service
+  register: node_exporter_old
+
+- name: Remove the old manual install
+  when: node_exporter_old.stat.exists
+  block:
+    - name: Stop the old service
+      ansible.builtin.systemd_service:
+        name: node_exporter
+        state: stopped
+        enabled: false
+
+    - name: Delete the old files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/node_exporter.service
+        - /usr/local/bin/node_exporter
+
+# Proxmox without a subscription cannot read its enterprise repository, which makes every update "fail"
+# although the Debian packages needed here are available. So update separately and ignore the result.
+- name: Refresh the package list
+  ansible.builtin.command: apt-get update # noqa: command-instead-of-module
+  args:
+    creates: /usr/bin/prometheus-node-exporter
+  failed_when: false
+
+- name: Install node_exporter
+  ansible.builtin.apt:
+    name:
+      - prometheus-node-exporter
+      - dbus # Needed to read the state of the services
+    state: present
+    install_recommends: false
+    update_cache: false
+
+- name: Choose the services to watch
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Managed by Ansible. ServiceDown in roles/prometheus/files/rules.yml alerts on these.
+      ARGS="--collector.systemd --collector.systemd.unit-include=(actions\\..+|cloudflared|db-firewall|docker|grafana-server|k3s(-agent)?|pveproxy)\\.service"
+    mode: "0644"
+  notify: Restart node_exporter
+
+- name: Create the drop-in folder
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    mode: "0755"
+
+- name: Answer only to Prometheus
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/allow.conf
+    content: |
+      # Managed by Ansible
+      [Service]
+      IPAddressDeny=any
+      IPAddressAllow=localhost {{ hostvars[runner_host].ansible_facts.default_ipv4.address }}
+    mode: "0644"
+  notify: Restart node_exporter
+
+- name: Start node_exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+    daemon_reload: true

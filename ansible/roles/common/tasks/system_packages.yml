@@ -1,0 +1,33 @@
+---
+- name: See when the packages were last upgraded
+  ansible.builtin.command: cat /etc/infra-system-packages
+  register: common_packages_date
+  changed_when: false
+  failed_when: false
+
+- name: Upgrade the packages
+  when: common_packages_date.stdout < system_packages_date
+  block:
+    - name: Look for the backup script
+      ansible.builtin.stat:
+        path: /usr/local/sbin/infra-backup
+      register: common_backup
+
+    # A new Docker version restarts the databases
+    - name: Back up first
+      ansible.builtin.systemd_service:
+        name: infra-backup.service
+        state: started
+      when: common_backup.stat.exists
+
+    - name: Upgrade every package
+      ansible.builtin.apt:
+        upgrade: full
+        update_cache: true
+        autoremove: true
+
+    - name: Remember this upgrade
+      ansible.builtin.copy:
+        dest: /etc/infra-system-packages
+        content: "{{ system_packages_date }}\n"
+        mode: "0644"

@@ -1,0 +1,68 @@
+# Releases the apps by writing image versions into helm/values. ArgoCD deploys them within about 3 minutes.
+#   dev:  the newest images. Written to the `dev` branch
+#   prod: exactly the images that dev runs now, or the newest ones as long as there is no dev (see docs/operations.md)
+# To roll back, `git revert` the commit made here.
+name: Release
+
+on:
+  workflow_dispatch: # by hand, or by the app's own workflow after it built new images (see docs/operations.md)
+    inputs:
+      to:
+        description: Where to
+        type: choice
+        options: [dev, prod]
+        default: dev
+      app:
+        description: Which app
+        type: choice
+        options: [all, giveandtake, localfriends]
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.to }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TO: ${{ inputs.to }}
+      APP: ${{ inputs.app }}
+      DEV_ENABLED: ${{ vars.DEV_ENABLED }}
+    steps:
+      - name: Check that dev exists
+        if: inputs.to == 'dev' && vars.DEV_ENABLED != 'true'
+        run: |
+          echo "::error::Dev is not set up yet. Choose prod, or see docs/dev.md."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.to == 'prod' && 'master' || 'dev' }}
+          fetch-depth: 0
+
+      - name: Update helm/values
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }} # GITHUB_TOKEN cannot read packages of other repositories
+        run: |
+          if [ "$TO" = prod ] && [ "$DEV_ENABLED" = true ]; then
+            git archive origin/dev helm/values/dev | tar -x -C "$RUNNER_TEMP"
+            python3 .github/scripts/release.py prod "$APP" "$RUNNER_TEMP/helm/values/dev"
+          else
+            python3 .github/scripts/release.py "$TO" "$APP"
+          fi
+
+      - name: Commit
+        run: |
+          if git diff --quiet; then
+            echo "Every image is already up to date"
+            exit 0
+          fi
+          git diff --unified=0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --all --message "deploy($TO): update $(git diff --name-only | xargs -n1 basename | sed 's/\.yaml$//' | paste -sd ' ')"
+          git pull --quiet --rebase # Someone may have pushed in the meantime
+          git push

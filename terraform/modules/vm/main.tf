@@ -4,8 +4,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
   node_name = var.node_name
   vm_id     = var.vmid + each.value.id
   #name     = "${var.hostname}-${count.index}"
-  name      = each.key
-  started   = true
+  name    = each.key
+  started = true
 
   clone {
     vm_id = var.template_id # Debian Cloud Image template Id: 9000
@@ -21,12 +21,13 @@ resource "proxmox_virtual_environment_vm" "vm" {
   }
 
   disk {
-    interface = "scsi0"
-    size      = var.disk_size
+    interface    = "scsi0"
+    datastore_id = var.storage
+    size         = var.disk_size
   }
 
   network_device {
-    bridge = "vmbr0"
+    bridge = var.bridge
   }
 
   operating_system {
@@ -53,8 +54,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     user_account {
       username = var.vm_user
       password = var.vm_password
-      ##keys = [file("${path.module}/id_rsa.pub")]
-      #keys = var.vm_ssh_keys
+      keys     = [for key in var.vm_ssh_keys : trimspace(key) if trimspace(key) != ""]
     }
   }
 }
