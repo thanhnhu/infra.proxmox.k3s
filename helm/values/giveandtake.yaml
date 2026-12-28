@@ -4,13 +4,13 @@ secretName: giveandtake-secrets
 
 backend:
   repository: ghcr.io/thanhnhu/giveandtake-be
-  tag: "db20a1118b3ae83372552f5e2162cb8e0b8b5516"
+  tag: "1f46b9cc720f164a927a0a99a5a4a4123b509e01"
   port: 8090
   healthPath: /health
 
 frontend:
   repository: ghcr.io/thanhnhu/giveandtake-fe
-  tag: "db20a1118b3ae83372552f5e2162cb8e0b8b5516"
+  tag: "1f46b9cc720f164a927a0a99a5a4a4123b509e01"
   port: 8091
 
 ingress:
