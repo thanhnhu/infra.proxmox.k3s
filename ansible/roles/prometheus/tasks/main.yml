@@ -10,10 +10,16 @@
 - name: Remove the old user
   when: prometheus_old_uid.stdout | int >= 1000
   block:
-    - name: Stop Prometheus
+    # The user cannot be deleted while one of them runs. The role node_exporter removes the old node_exporter later.
+    - name: Stop the services of the old user
       ansible.builtin.systemd_service:
-        name: prometheus
+        name: "{{ item }}"
         state: stopped
+      loop:
+        - prometheus
+        - node_exporter
+      register: prometheus_stop
+      failed_when: prometheus_stop is failed and 'Could not find' not in prometheus_stop.msg
 
     - name: Delete the user
       ansible.builtin.user:
