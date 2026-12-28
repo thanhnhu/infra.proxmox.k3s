@@ -9,7 +9,7 @@ backend:
   healthPath: /health
   env:
     # Where to download the mobile app. The footer of the website shows the links that are set.
-    MobileApp__AndroidApkUrl: ""
+    MobileApp__AndroidApkUrl: "https://vfriends.info/downloads/localfriends.apk"
     MobileApp__AndroidStoreUrl: ""
     MobileApp__IosStoreUrl: ""
 
@@ -53,22 +53,22 @@ extraServices:
       requests:
         cpu: 20m
         memory: 96Mi
-  # Hands out the APK. Its image exists only after the APK was signed, see docs/mobile.md of local.friends. Then also set
-  # MobileApp__AndroidApkUrl above to https://vfriends.info/downloads/localfriends.apk
-  #downloads:
-  #  repository: ghcr.io/thanhnhu/localfriends-downloads
-  #  tag: "2.0.0"
-  #  port: 80
-  #  paths:
-  #    - /downloads
-  #  envFromSecret: false
-  #  resources:
-  #    limits:
-  #      cpu: 100m
-  #      memory: 64Mi
-  #    requests:
-  #      cpu: 10m
-  #      memory: 16Mi
+  # Not another web app: an nginx that only hands out the APK, and later maybe other public files. See
+  # docs/architecture.md of local.friends
+  downloads:
+    repository: ghcr.io/thanhnhu/localfriends-downloads
+    tag: "b3cdef3919ca2f0346c504e270313a02fcb1570f"
+    port: 80
+    paths:
+      - /downloads
+    envFromSecret: false
+    resources:
+      limits:
+        cpu: 100m
+        memory: 64Mi
+      requests:
+        cpu: 10m
+        memory: 16Mi
 
 rabbitmq:
   enabled: true

@@ -33,8 +33,7 @@ Deploy key thì thêm ở Settings → Deploy keys, không cấp quyền ghi.
 **Link tải ứng dụng mobile** của local.friends không phải secret. Điền vào `MobileApp__AndroidApkUrl`,
 `MobileApp__AndroidStoreUrl` và `MobileApp__IosStoreUrl` trong
 [localfriends.yaml](../helm/values/localfriends.yaml) rồi push lên nhánh phiên bản. Footer của trang web hiện các link đã điền.
-Với APK, bỏ thêm dấu `#` trước `downloads` trong file đó. Đây là server nhỏ để người dùng tải APK. Phải có key ký app trước, xem
-`docs/mobile.vi.md` của local.friends.
+APK được tải từ `downloads` trong cùng file, một server nhỏ chỉ làm việc này. Mỗi khi có APK mới thì chạy Release.
 
 ## Mở các trang quản trị
 

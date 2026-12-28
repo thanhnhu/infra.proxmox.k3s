@@ -32,9 +32,8 @@ last lines. The deploy key goes to Settings → Deploy keys, without write acces
 
 **The download links of the mobile app** of local.friends are not secret. Fill in `MobileApp__AndroidApkUrl`,
 `MobileApp__AndroidStoreUrl` and `MobileApp__IosStoreUrl` in [localfriends.yaml](../helm/values/localfriends.yaml) and push
-to the version branch. The footer of the website shows the links that are set. For the APK, also remove the `#` in
-front of `downloads` there. That small server hands out the APK. It needs a signing key first, see `docs/mobile.md` of
-local.friends.
+to the version branch. The footer of the website shows the links that are set. The APK comes from
+`downloads` in the same file, a small server that does nothing else. After every new APK, run Release.
 
 ## Open the admin sites
 

@@ -27,9 +27,8 @@ Prod chạy `2.0.0` từ 28/12/2026, trên `database` (110) và `k3s-master` (12
    trong repo này chưa có tác dụng.
 2. Chạy thử nút *Release*. Hai lần đầu, SHA của image được ghi tay vào `helm/values`.
 3. Làm danh sách [Nên làm thêm](../README.vi.md#nên-làm-thêm).
-4. APK của local.friends được build bằng GitHub Actions, không cần Expo. Repo đó chưa có key ký app, nên APK mới chỉ để
-   thử và chưa được đăng. Làm theo `docs/mobile.vi.md` của repo đó rồi
-   [điền link tải](setup.vi.md#các-secret-nên-có). iOS cần tài khoản Expo và Apple Developer.
+4. APK của local.friends đã ký, tải được ở https://vfriends.info/downloads/localfriends.apk. Còn thiếu: thông báo đẩy (cần
+   Firebase), đăng nhập Google và Facebook trong app, và iOS (cần Apple Developer). Xem `docs/mobile.vi.md` của repo đó.
 
 ## Chưa thử trên hệ thống thật
 
