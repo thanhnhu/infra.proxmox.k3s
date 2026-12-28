@@ -51,6 +51,10 @@ không cần, xem [Địa chỉ và đăng nhập](operations.vi.md#địa-chỉ
 4. Tạo xong, vào Edit → Additional settings → copy *Application Audience (AUD) Tag* → secret `CF_ACCESS_AUD`.
 5. Chạy deploy.
 
+**Nếu tunnel được quản lý trên trang Cloudflare**, Cloudflare gửi các địa chỉ của riêng nó, còn cấu hình trong repo này bị bỏ
+qua, kể cả phần trả về 403. Đó là khi Zero Trust → Networks → Tunnels có mục *Public hostnames* cho tunnel này. Application ở
+trên vẫn bảo vệ được, vì Cloudflare kiểm tra trước khi vào tunnel. Hãy xoá ở đó mọi trang quản trị không cần dùng.
+
 ## Cài đặt Grafana
 
 1. [Đăng nhập](operations.vi.md#địa-chỉ-và-đăng-nhập).

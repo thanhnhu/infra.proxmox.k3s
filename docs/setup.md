@@ -51,6 +51,10 @@ The admin sites and the three dev sites answer 403 from the internet until this 
 4. Create it, then Edit → Additional settings → copy the *Application Audience (AUD) Tag* → secret `CF_ACCESS_AUD`.
 5. Run the deployment.
 
+**If the tunnel is managed in the Cloudflare dashboard**, Cloudflare sends its own routes and the ones of this repository are
+ignored, also the 403. That is so if Zero Trust → Networks → Tunnels shows *Public hostnames* for it. The application above
+still protects the sites, because Cloudflare checks it before the tunnel. Remove every admin site there that you do not need.
+
 ## Set up Grafana
 
 1. [Log in](operations.md#addresses-and-logins).

@@ -19,28 +19,29 @@ trong biến `PROD_VERSION` của repo này.
 
 ## Việc tiếp theo
 
-Thứ tự đã chọn: xoá `database` (110) và `k3s-master` (120) rồi dựng `2.0.0` từ đầu để tìm lỗi. Sau đó mới thử nâng cấp trên
-dữ liệu có sẵn. Hai database đã được backup về máy của chủ repo ngày 28/12/2026, ngoài repo này.
+Prod chạy `2.0.0` từ 28/12/2026, trên `database` (110) và `k3s-master` (120) dựng lại từ đầu. Sau đó dữ liệu thật của
+`1.0.0` được khôi phục vào và nâng cấp thành công. Bản backup trước khi dựng lại nằm trên máy của chủ repo, ngoài repo này.
 
-1. Chờ image `2.0.0` build xong, xoá hai container, đặt `PROD_VERSION` = `2.0.0`, chạy Infrastructure CD.
-2. Khôi phục hai bản backup để thử nâng cấp từ dữ liệu thật.
+1. Đặt Cloudflare Access, và xem lại các địa chỉ của tunnel:
+   [Mở các trang quản trị](setup.vi.md#mở-các-trang-quản-trị). Tunnel hiện do trang Cloudflare quản lý, nên cấu hình tunnel
+   trong repo này chưa có tác dụng.
+2. Đổi nhánh mặc định của repo này thành `2.0.0`, để có nút *Release*. Lần đầu, SHA của image được ghi tay vào `helm/values`.
 3. Làm danh sách [Nên làm thêm](../README.vi.md#nên-làm-thêm).
 4. APK của local.friends được build bằng GitHub Actions, không cần Expo. Repo đó chưa có secret nào, nên APK mới chỉ để
-   thử và chưa được đăng. Thêm secret theo `docs/mobile.vi.md` của repo đó rồi [điền link tải](setup.vi.md#các-secret-nên-có). iOS cần
-   tài khoản Expo và Apple Developer.
+   thử và chưa được đăng. Thêm secret theo `docs/mobile.vi.md` của repo đó rồi
+   [điền link tải](setup.vi.md#các-secret-nên-có). iOS cần tài khoản Expo và Apple Developer.
 
 ## Chưa thử trên hệ thống thật
 
-Đã chạy thử trên [máy ảo test](testing.md): toàn bộ playbook (bản trước khi thêm service mới), và local.friends 2.0.0 trong
-K3s với secret và user SQL Server do Ansible tạo, gồm cả nâng cấp từ database của bản 1.0.0. Các phần sau chưa từng chạy thật:
+Đã chạy thật ngày 28/12/2026: build image, Terraform, Ansible, ArgoCD, backup trên `database`, dựng lại hai container và nâng
+cấp dữ liệu thật. Lỗi tìm được và đã sửa: role `prometheus` không xoá được user cũ khi `node_exporter` cũ còn chạy. Các phần
+sau chưa từng chạy thật:
 
-- Các workflow trên GitHub Actions, gồm cả bước Release tìm image mới nhất trên GitHub.
-- Terraform và Ansible trên máy Proxmox thật, và việc cài mới từ một máy Proxmox trống.
-- Cloudflare Access và tunnel.
-- ArgoCD deploy local.friends 2.0.0. Bản test dùng Helm trực tiếp.
-- Database thật của local.friends. Bản test dùng database trống do bản 1.0.0 tạo ra.
+- Workflow Release.
+- Cài mới từ một máy Proxmox trống, gồm cả `github-runner`.
+- Cloudflare Access.
 - Đăng nhập Facebook, Google, Apple, gửi mail, ảnh đại diện và thông báo đẩy với tài khoản thật.
-- Ứng dụng mobile trên điện thoại. Mới kiểm tra được kiểu dữ liệu và build bundle Android.
+- Ứng dụng mobile trên điện thoại. Mới build được APK.
 - Lệnh `vzdump` và `pct restore` trong README.
 
 ## Đã chuẩn bị nhưng đang tắt
