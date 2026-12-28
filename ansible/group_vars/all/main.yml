@@ -61,6 +61,24 @@ argocd_repo_ssh_key: "{{ lookup('env', 'ARGOCD_REPO_SSH_KEY') }}"
 
 # local.friends
 lf_db_connection_string: "{{ lookup('env', 'LF_DB_CONNECTIONSTRINGS') }}"
+lf_db_name: >-
+  {{ (lf_db_connection_string | regex_findall('(?i)(?:initial catalog|database) *= *([^;]+)') + ['amiSvietApi']) | first | trim }}
+# SQL Server user that owns only this database. Without LF_APP_DB_PASS the app keeps the user of the connection string.
+lf_app_db_user: localfriends_app
+lf_app_db_password: "{{ lookup('env', 'LF_APP_DB_PASS') }}"
+# Signs the logins. Whoever knows it can log in as anybody.
+lf_jwt_key: "{{ lookup('env', 'LF_JWT_KEY') }}"
+# Password of the first administrator. Empty: none is created.
+lf_admin_password: "{{ lookup('env', 'LF_ADMIN_PASSWORD') }}"
+# Only used inside K3s, so it needs no secret of its own
+lf_rabbitmq_password: "{{ ('rabbitmq:' ~ lf_jwt_key) | hash('sha256') }}"
+lf_cloudinary_cloud_name: "{{ lookup('env', 'LF_CLOUDINARY_CLOUD_NAME') }}"
+lf_cloudinary_api_key: "{{ lookup('env', 'LF_CLOUDINARY_API_KEY') }}"
+lf_cloudinary_api_secret: "{{ lookup('env', 'LF_CLOUDINARY_API_SECRET') }}"
+# Mobile app: sign-in on iOS, push messages
+lf_google_ios_client_id: "{{ lookup('env', 'LF_GOOGLE_IOS_CLIENT_ID') }}"
+lf_apple_client_id: "{{ lookup('env', 'LF_APPLE_CLIENT_ID') }}"
+lf_firebase_credentials_json: "{{ lookup('env', 'LF_FIREBASE_CREDENTIALS_JSON') }}"
 lf_facebook_app_id: "{{ lookup('env', 'LF_FB_APP_ID') }}"
 lf_facebook_app_secret: "{{ lookup('env', 'LF_FB_APP_SECRET') }}"
 lf_google_client_id: "{{ lookup('env', 'LF_GOOGLE_CLIENT_ID') }}"

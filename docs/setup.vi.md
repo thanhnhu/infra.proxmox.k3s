@@ -18,6 +18,9 @@ Mỗi secret bịt một lỗ hổng. Thêm xong thì chạy deploy: Actions →
 | `BACKUP_S3_*`, `BACKUP_ENCRYPTION_PASSWORD` | Lưu backup ở nơi khác. [Cách làm](backup.md#off-site-copies) |
 | `ARGOCD_REPO_SSH_KEY` | Nửa private của deploy key chỉ đọc cho repo này. ArgoCD dùng thay cho `GH_TOKEN` |
 | `GT_APP_DB_PASS` | GiveAndTake đăng nhập PostgreSQL bằng user `giveandtake_app`, chỉ sở hữu database của chính nó |
+| `LF_APP_DB_PASS` | local.friends đăng nhập SQL Server bằng user `localfriends_app`, chỉ sở hữu database của chính nó. Ít nhất 8 ký tự, có chữ hoa, chữ thường và số. User này được tạo tự động |
+| `LF_GOOGLE_IOS_CLIENT_ID`, `LF_APPLE_CLIENT_ID` | Đăng nhập bằng Google và Apple trong ứng dụng iOS. Giá trị thứ hai là bundle identifier của ứng dụng |
+| `LF_FIREBASE_CREDENTIALS_JSON` | Thông báo đẩy của ứng dụng mobile: file JSON của service account trong Firebase |
 | `LXC_SSH_KEY`, `LXC_SSH_PRIVATE_KEY` | Nửa public và nửa private của cùng một key. Ansible dùng key này, và đăng nhập SSH bằng mật khẩu bị tắt |
 | `GRAFANA_ADMIN_PASSWORD` | Thay cho `admin`/`admin` |
 | `ALERT_EMAIL_TO` | Người nhận cảnh báo. Mặc định: `LF_EMAIL_USERNAME` |

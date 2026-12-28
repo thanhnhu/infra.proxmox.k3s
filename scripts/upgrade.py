@@ -23,6 +23,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VERSIONS = "ansible/group_vars/all/versions.yml"
+CHART = "helm/charts/web-app/values.yaml"
 WORKFLOWS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / ".github/workflows").glob("*.yml"))
 TERRAFORM = "terraform/environments/prod"
 TERRAFORM_DEV = "terraform/environments/dev"  # Has copies of provider.tf and the lock file
@@ -66,6 +67,11 @@ def k3s():
 def postgres():
     tags = json.loads(get("https://hub.docker.com/v2/repositories/library/postgres/tags?name=17.&page_size=100"))
     return [t["name"] for t in tags["results"] if re.fullmatch(r"17\.\d+", t["name"])]
+
+
+def rabbitmq():
+    tags = json.loads(get("https://hub.docker.com/v2/repositories/library/rabbitmq/tags?name=-alpine&page_size=100"))
+    return [m[1] for t in tags["results"] if (m := re.fullmatch(r"(\d+\.\d+\.\d+)-alpine", t["name"]))]
 
 
 def mssql():
@@ -130,7 +136,7 @@ def main():
 
     # newline="" keeps the line endings of the working copy
     files = {}
-    for name in [VERSIONS, "ansible/requirements.txt", f"{TERRAFORM}/provider.tf", *WORKFLOWS]:
+    for name in [VERSIONS, CHART, "ansible/requirements.txt", f"{TERRAFORM}/provider.tf", *WORKFLOWS]:
         with open(ROOT / name, encoding="utf-8", newline="") as file:
             files[name] = file.read()
     before = dict(files)
@@ -145,6 +151,7 @@ def main():
         "SQL Server 2022": ([VERSIONS], setting("mssql_tag"), mssql, "", False),
         "PostgreSQL 17": ([VERSIONS], setting("postgres_tag"), postgres, "", False),
         "Prometheus": ([VERSIONS], setting("prometheus_version"), lambda: github("prometheus/prometheus"), "", False),
+        "RabbitMQ": ([CHART], r"(image: rabbitmq:)([\d.]+)", rabbitmq, "", False),
         "Semaphore": ([VERSIONS], setting("semaphore_version"), lambda: github("semaphoreui/semaphore"), "", False),
         "Ansible": (["ansible/requirements.txt"], r"(^ansible==)([\d.]+)", lambda: pypi("ansible"), "", False),
         "ansible-lint": (WORKFLOWS, r"(ansible-lint==)([\d.]+)", lambda: pypi("ansible-lint"), "", True),

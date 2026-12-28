@@ -1,5 +1,4 @@
-{{- range $name := list "backend" "frontend" }}
-{{- $app := get $.Values $name }}
+{{- range $name, $app := include "web-app.services" . | fromYaml }}
 ---
 apiVersion: v1
 kind: Service

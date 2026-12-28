@@ -37,8 +37,8 @@ squash merge thì về sau hai nhánh sẽ bị conflict.
 Dev khác prod ở chỗ:
 - Không bao giờ gửi mail. Phiên đăng nhập trên dev không dùng được ở prod.
 - Database lúc đầu trống, và chỉ được backup ngay trên máy của nó.
-- GiveAndTake giữ ảnh upload trong pod cho tới lần phát hành tiếp theo. local.friends dùng chung tài khoản Cloudinary
-  với prod.
+- GiveAndTake giữ ảnh upload trong pod cho tới lần phát hành tiếp theo. Ảnh đại diện và thông báo đẩy
+  của local.friends không hoạt động.
 - Không có giám sát và cảnh báo.
 - K3s chạy trong VM, còn container database là unprivileged. Cách này an toàn hơn prod hiện tại, và là bước chạy thử cho
   [kế hoạch chuyển prod sang như vậy](migration.md).

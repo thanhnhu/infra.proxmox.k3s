@@ -42,6 +42,41 @@ frontend:
       cpu: 25m
       memory: 32Mi
 
+# More services of the same app, next to the backend: { <name>: { repository, tag, port, paths, ... } }
+# Each one becomes a deployment and a service called <name>.
+extraServices: {}
+
+extraServiceDefaults:
+  tag: latest
+  replicaCount: 1
+  healthPath: /health
+  # Paths of the site sent to this service. Empty: only reachable inside the cluster.
+  paths: []
+  # Load the whole secret, or only some keys of it with envKeys
+  envFromSecret: true
+  envKeys: []
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+# Message broker between the services, reachable as rabbitmq:5672. Needs the keys RabbitMQ__Username and
+# RabbitMQ__Password in the secret. Messages are lost when its pod is replaced, so use it for work that may get
+# lost, like emails. That keeps it free of backups, and a new password simply works.
+rabbitmq:
+  enabled: false
+  image: rabbitmq:4.4.2-alpine # scripts/upgrade.py updates this
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 192Mi
+
 ingress:
   host: ""
   # Paths sent to the backend. Everything else goes to the frontend.

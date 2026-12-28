@@ -40,3 +40,28 @@
   retries: 60
   delay: 5
   changed_when: false
+
+# The app owns its database but is not sa, so a leaked app password cannot touch the server itself
+- name: Give local.friends its own SQL Server user
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - --interactive
+      - --env=APP_USER
+      - --env=APP_PASSWORD
+      - --env=APP_DATABASE
+      - mssql
+      - sh
+      - -c
+      - >-
+        SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" $(ls /opt/mssql-tools*/bin/sqlcmd | tail -1)
+        -C -S localhost -U sa -b -i /dev/stdin
+    stdin: "{{ lookup('ansible.builtin.file', 'app-login.sql') }}"
+  environment: # sqlcmd puts these into the script as text, so quotes are doubled
+    APP_USER: "{{ lf_app_db_user }}"
+    APP_PASSWORD: "{{ lf_app_db_password | replace(\"'\", \"''\") }}"
+    APP_DATABASE: "{{ lf_db_name | replace(\"'\", \"''\") }}"
+  when: lf_app_db_password | length > 0
+  changed_when: false
+  no_log: true

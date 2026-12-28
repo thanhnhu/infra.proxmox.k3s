@@ -35,8 +35,8 @@ merge makes the two branches conflict later.
 What is different in dev:
 - Mail is never sent, and a login made in dev does not work in prod.
 - The databases start empty. They are backed up on their own machine only.
-- GiveAndTake keeps uploaded images in the pod until the next release. local.friends uses the same Cloudinary account as
-  prod.
+- GiveAndTake keeps uploaded images in the pod until the next release. In local.friends, profile pictures and push
+  messages do not work.
 - No monitoring and no alerts.
 - K3s runs in a VM and the database container is unprivileged. That is safer than prod today, and it tries out the
   [plan to move prod there](migration.md).

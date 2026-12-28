@@ -18,6 +18,9 @@ Each one closes a gap. After adding them, run the deployment: Actions → Infras
 | `BACKUP_S3_*`, `BACKUP_ENCRYPTION_PASSWORD` | Off-site backups. [How to](backup.md#off-site-copies) |
 | `ARGOCD_REPO_SSH_KEY` | Private half of a read-only deploy key of this repository, used by ArgoCD instead of `GH_TOKEN` |
 | `GT_APP_DB_PASS` | GiveAndTake logs in to PostgreSQL as `giveandtake_app`, which only owns its own database |
+| `LF_APP_DB_PASS` | local.friends logs in to SQL Server as `localfriends_app`, which only owns its own database. At least 8 characters, with upper case, lower case and digits. The user is created by itself |
+| `LF_GOOGLE_IOS_CLIENT_ID`, `LF_APPLE_CLIENT_ID` | Sign-in with Google and Apple in the iOS app. The second one is its bundle identifier |
+| `LF_FIREBASE_CREDENTIALS_JSON` | Push messages of the mobile app: the service-account JSON from Firebase |
 | `LXC_SSH_KEY`, `LXC_SSH_PRIVATE_KEY` | Public and private half of one key. Ansible uses it, and SSH password login is turned off |
 | `GRAFANA_ADMIN_PASSWORD` | Replaces `admin`/`admin` |
 | `ALERT_EMAIL_TO` | Who receives the alerts. Default: `LF_EMAIL_USERNAME` |

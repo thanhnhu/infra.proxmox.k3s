@@ -27,8 +27,9 @@ English | [Tiếng Việt](extend.vi.md) | [All pages](../README.md)
 
 ## Give an app its own chart
 
-The chart [web-app](../helm/charts/web-app) is for one backend and one frontend. An app that looks different, for example
-with a background worker or a disk, gets its own chart instead of more options in `web-app`:
+The chart [web-app](../helm/charts/web-app) is for a backend and a frontend. More services without a disk go under
+`extraServices`, and `rabbitmq` can be switched on: see [localfriends.yaml](../helm/values/localfriends.yaml). An app that
+looks different, for example one that needs a disk, gets its own chart instead of more options in `web-app`:
 
 - Put it in `helm/charts/<chart>`, and add `chart: <chart>` to the app in `argocd_apps`.
 - Write each image in the values as `repository:` with `tag:` on the next line, so that Release finds it.

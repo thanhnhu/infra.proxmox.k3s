@@ -33,8 +33,9 @@ It does not cover the real Proxmox, GitHub Actions and Cloudflare.
 - Do not add a K3s config file. The role already sets `--node-ip`.
 - The backup script switches between database and runner on every run, because both are the same machine here.
 - Build the apps from their own repositories (`git archive master`) and load them with `k3s ctr images import`. The cleanup
-  role deletes unused Docker images. local.friends needs non-empty Facebook and Google ids to start.
+  role deletes unused Docker images. local.friends needs `LF_JWT_KEY`.
 - A second K3s node can be a privileged Docker container: Debian with systemd and SSH, `--cgroupns=private`, and volumes for
   `/var/lib/rancher` and `/var/lib/kubelet`. Start it before the playbook, because the cleanup role deletes stopped containers.
 - Set `HOME` when you start something with `systemd-run`.
 - On Windows, set `PYTHONUTF8=1` when a script writes files.
+- Do not run `rabbitmqctl` before RabbitMQ has started. As root it creates a cookie file that the broker cannot read.

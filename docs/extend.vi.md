@@ -27,8 +27,10 @@
 
 ## Dùng chart riêng cho ứng dụng
 
-Chart [web-app](../helm/charts/web-app) dành cho ứng dụng có một backend và một frontend. Ứng dụng có cấu trúc khác, ví dụ
-có worker chạy nền hoặc cần ổ lưu data, thì dùng chart riêng, không thêm tuỳ chọn vào `web-app`:
+Chart [web-app](../helm/charts/web-app) dành cho ứng dụng có một backend và một frontend. Các service khác không cần ổ lưu
+data thì khai báo trong `extraServices`, và có thể bật thêm `rabbitmq`: xem
+[localfriends.yaml](../helm/values/localfriends.yaml). Ứng dụng có cấu trúc khác, ví dụ cần ổ lưu data, thì dùng chart
+riêng, không thêm tuỳ chọn vào `web-app`:
 
 - Đặt chart trong `helm/charts/<chart>`, và thêm `chart: <chart>` cho ứng dụng trong `argocd_apps`.
 - Trong file values, ghi mỗi image bằng `repository:` và `tag:` ở ngay dòng dưới, để Release tìm được.

@@ -8,5 +8,13 @@ frontend:
   repository: ghcr.io/thanhnhu/localfriends-fe
   tag: "latest"
 
+extraServices:
+  identity:
+    repository: ghcr.io/thanhnhu/localfriends-identity
+    tag: "latest"
+  notification:
+    repository: ghcr.io/thanhnhu/localfriends-notification
+    tag: "latest"
+
 ingress:
   host: dev.vfriends.info

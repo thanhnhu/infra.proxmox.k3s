@@ -1,6 +1,5 @@
-{{- range $name := list "backend" "frontend" }}
-{{- $app := get $.Values $name }}
-{{- $usesSecret := or $app.envFromSecret $app.configFile }}
+{{- range $name, $app := include "web-app.services" . | fromYaml }}
+{{- $usesSecret := or $app.envFromSecret $app.envKeys $app.configFile }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -37,6 +36,16 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ required "secretName is required" $.Values.secretName }}
+          {{- end }}
+          {{- with $app.envKeys }}
+          env:
+            {{- range . }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "secretName is required" $.Values.secretName }}
+                  key: {{ . }}
+            {{- end }}
           {{- end }}
           ports:
             - containerPort: {{ $app.port }}

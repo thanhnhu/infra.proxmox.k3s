@@ -15,6 +15,10 @@ gt_app_db_password: "{{ ('dev-app:' ~ lookup('env', 'GT_DB_PASS')) | hash('sha25
 lf_db_connection_string: >-
   Data Source={{ gt_db_host }};Initial Catalog=amiSvietApi;User ID=sa;Password={{ mssql_sa_password }};
   MultipleActiveResultSets=true;TrustServerCertificate=True;
+lf_app_db_password: "App-{{ ('dev-app:' ~ lookup('env', 'MSSQL_SA_PASS')) | hash('sha256') }}"
+lf_jwt_key: "{{ ('jwt:' ~ mssql_sa_password) | hash('sha256') }}"
+# Read it with: sudo k3s kubectl get secret localfriends-secrets -n localfriends -o jsonpath={.data.Seed__AdminPassword} | base64 -d
+lf_admin_password: "Dev-{{ ('dev-admin:' ~ lookup('env', 'MSSQL_SA_PASS')) | hash('sha256') | truncate(20, true, '') }}"
 
 # Dev data is not worth storage outside the house
 backup_s3_endpoint: ""
@@ -22,8 +26,8 @@ backup_s3_endpoint: ""
 # Nothing that reaches real users
 argocd_secret_overrides:
   localfriends:
-    # The image contains a key. With the same key, a login made in dev would also work in prod.
-    JWT__Key: "{{ ('jwt:' ~ mssql_sa_password) | hash('sha256') }}"
+    Cloudinary__CloudName: "" # No avatars
+    Firebase__CredentialsJson: "" # No push messages
     Email__Enabled: "false"
     Email__Username: ""
     Email__Password: ""

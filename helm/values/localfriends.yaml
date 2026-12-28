@@ -6,9 +6,7 @@ backend:
   repository: ghcr.io/thanhnhu/localfriends-be
   tag: "latest"
   port: 5000
-  # "/" only redirects to Swagger. Add a real /health endpoint to the app and use it here
-  # before turning Swagger off, otherwise every probe fails and the pod restarts forever.
-  healthPath: /
+  healthPath: /health
 
 frontend:
   repository: ghcr.io/thanhnhu/localfriends-fe
@@ -17,6 +15,42 @@ frontend:
   configFile:
     key: config.json
     mountPath: /usr/share/nginx/html/assets/config.json
+
+extraServices:
+  # Accounts: register, sign-in, tokens, profile
+  identity:
+    repository: ghcr.io/thanhnhu/localfriends-identity
+    tag: "latest"
+    port: 5002
+    paths:
+      - /api/v1/account
+      - /api/account # Old clients
+  # Sends the emails that the other services ask for through RabbitMQ
+  notification:
+    repository: ghcr.io/thanhnhu/localfriends-notification
+    tag: "latest"
+    port: 5003
+    # It only gets what it needs, not the database password or the JWT key
+    envFromSecret: false
+    envKeys:
+      - RabbitMQ__Username
+      - RabbitMQ__Password
+      - Email__Enabled
+      - Email__Host
+      - Email__Port
+      - Email__Username
+      - Email__Password
+      - Email__From
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 20m
+        memory: 96Mi
+
+rabbitmq:
+  enabled: true
 
 ingress:
   host: vfriends.info

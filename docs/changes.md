@@ -16,6 +16,9 @@ English | [Tiếng Việt](changes.vi.md) | [All pages](../README.md)
 | Secrets go to Ansible as environment variables | On a command line, `$`, quotes and spaces broke them |
 | Optional: SSH keys, a separate PostgreSQL user, a read-only deploy key for ArgoCD | One leaked password no longer opens everything |
 | The apps get no Kubernetes token and cannot gain more rights | They do not need either, and it slows down someone who breaks into an app |
+| local.friends: the JWT key and the administrator password come from GitHub Secrets | They were in its code. Whoever could read it could log in as anybody |
+| Optional: local.friends gets its own SQL Server user | It used `sa`, which owns the whole server |
+| `notification` of local.friends only gets the mail and RabbitMQ secrets | It does not need the database or the JWT key |
 | GitHub Actions are pinned to a commit | A tag can be moved to other code, and the runner holds every secret |
 
 ## Reliability
@@ -37,6 +40,7 @@ English | [Tiếng Việt](changes.vi.md) | [All pages](../README.md)
 | One shared Helm chart, [web-app](../helm/charts/web-app) | Two nearly identical copies had to be fixed twice |
 | [infra-ci.yml](../.github/workflows/infra-ci.yml) checks Terraform, Helm and Ansible | Mistakes only showed up during the deployment |
 | Changes in `helm/` no longer start a full deployment | ArgoCD picks them up by itself |
+| `web-app` can run more services of one app, and RabbitMQ | local.friends 2.0.0 is split into `backend`, `identity` and `notification` |
 | An app can have its own chart, and a K3s worker can be switched on | A new kind of app, or more apps than one machine can run, did not fit |
 | Prod and dev share the same Terraform modules, Ansible roles and Helm chart | Two copies drift apart, and a test in dev then says little about prod |
 | The README was split into pages, and the setup guide corrected | It was too long. The guide lacked the tunnel, and listed steps that Ansible and Terraform already do |

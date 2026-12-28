@@ -32,6 +32,24 @@ flowchart LR
   BE --> DB[(database)]
 ```
 
+Inside K3s, local.friends has more services than GiveAndTake:
+
+```mermaid
+flowchart LR
+  TR["Traefik"] -->|/| FE["frontend"]
+  TR -->|/api| BE["backend"]
+  TR -->|/api/v1/account| ID["identity<br>accounts, sign-in"]
+  BE --> MQ["rabbitmq"]
+  ID --> MQ
+  MQ --> NO["notification<br>emails"]
+  BE --> DB[(SQL Server)]
+  ID --> DB
+```
+
+- `backend` and `identity` share one database and one JWT key. Only `backend` changes the tables, when it starts.
+- `rabbitmq` only carries requests to send an email, and keeps nothing on disk. When it is down, the site keeps working and
+  the emails of that time are lost.
+
 - The router needs no open port. The connectors call Cloudflare, not the other way round.
 - There are two connectors, so the sites stay online when `github-runner` is down.
 - The admin sites use the same tunnel, but the connector rejects every request that did not pass

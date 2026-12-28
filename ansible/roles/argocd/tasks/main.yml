@@ -1,4 +1,11 @@
 ---
+# Without it, no pod of local.friends starts
+- name: Check the JWT key of local.friends
+  ansible.builtin.assert:
+    that: lf_jwt_key | length >= 32
+    fail_msg: The secret LF_JWT_KEY is missing or shorter than 32 characters. Create one with openssl rand -hex 32
+    quiet: true
+
 - name: Ensure app namespaces exist
   kubernetes.core.k8s:
     name: "{{ item }}"

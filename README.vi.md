@@ -41,7 +41,13 @@ Cả hai dùng chung `github-runner` 192.168.2.200. Máy này cũng chạy Cloud
    thiếu, các trang quản trị trả về 403 khi truy cập từ internet. Các ứng dụng và mạng ở nhà không bị ảnh hưởng.
 2. Nếu bạn mở database từ máy của mình, thêm địa chỉ máy đó vào secret `DB_ADMIN_CIDRS`, ví dụ `192.168.2.50`. Mọi máy khác
    đều bị chặn.
-3. Chọn lúc vắng khách, vì các ứng dụng sẽ khởi động lại. Backup trước, vì lần deploy này không tự backup:
+3. Chuẩn bị local.friends 2.0.0:
+   - Thêm secret `LF_JWT_KEY`, nên thêm luôn `LF_ADMIN_PASSWORD` và `LF_CLOUDINARY_*`
+     ([bước 4](#bước-4-đặt-github-secrets)). Thiếu `LF_JWT_KEY` thì lần deploy dừng lại trước khi đụng tới các ứng dụng.
+     Mọi người dùng phải đăng nhập lại một lần.
+   - Merge nhánh `2.0.0` của nó vào `master` và chờ workflow build xong bốn image, rồi làm tiếp ngay.
+   - Đừng phát hành local.friends 2.0.0 khi chưa có hạ tầng của phiên bản này, hoặc ngược lại. Hai phần phải đi cùng nhau.
+4. Chọn lúc vắng khách, vì các ứng dụng sẽ khởi động lại. Backup trước, vì lần deploy này không tự backup:
    ```bash
    # On the Proxmox host: the whole database container. Continue only if it ends with "Backup job finished successfully"
    vzdump 110 --mode snapshot --storage local --compress zstd
@@ -55,10 +61,10 @@ Cả hai dùng chung `github-runner` 192.168.2.200. Máy này cũng chạy Cloud
    pct restore 110 /var/lib/vz/dump/vzdump-lxc-110-<date>.tar.zst --force --storage local-lvm
    pct start 110
    ```
-4. Merge vào `master`. Deploy tự chạy: Actions → Infrastructure CD. Các ứng dụng cũng sẽ lấy image mới nhất.
-5. Làm [bước 6](#bước-6-phát-hành-ứng-dụng) và [bước 7](#bước-7-kiểm-tra).
-6. Chỉ sau lần deploy đầu tiên của phiên bản này: thay token trong `GH_TOKEN` bằng token mới rồi xoá token cũ, vì token cũ
-   còn nằm trong lịch sử của ArgoCD. Khi mọi thứ đã ổn, xoá hai bản backup ở bước 3, vì bên trong có mật khẩu.
+5. Merge vào `master`. Deploy tự chạy: Actions → Infrastructure CD. Các ứng dụng cũng sẽ lấy image mới nhất.
+6. Làm [bước 6](#bước-6-phát-hành-ứng-dụng) và [bước 7](#bước-7-kiểm-tra).
+7. Chỉ sau lần deploy đầu tiên của phiên bản này: thay token trong `GH_TOKEN` bằng token mới rồi xoá token cũ, vì token cũ
+   còn nằm trong lịch sử của ArgoCD. Khi mọi thứ đã ổn, xoá hai bản backup ở bước 4, vì bên trong có mật khẩu.
 
 ### Bước 1: Chuẩn bị máy Proxmox
 
@@ -154,12 +160,15 @@ Settings → Secrets and variables → Actions → New repository secret. Cần 
 | `LF_DB_CONNECTIONSTRINGS` | `Data Source=192.168.2.110;Initial Catalog=amiSvietApi;User ID=sa;Password=<MSSQL_SA_PASS>;MultipleActiveResultSets=true;TrustServerCertificate=True;` |
 | `GT_DB_HOST` | `192.168.2.110` |
 | `GT_DB_NAME`, `GT_DB_USER`, `GT_DB_PASS` | Tên, user quản trị và mật khẩu của database PostgreSQL. Database được tạo bằng các giá trị này |
-| `LF_FB_APP_ID`, `LF_FB_APP_SECRET`, `LF_GOOGLE_CLIENT_ID`, `LF_GOOGLE_CLIENT_SECRET`, `LF_GOOGLE_MAPS_API_KEY` | Lấy ở trang quản lý ứng dụng của Facebook và Google. Thiếu id của Facebook và Google thì local.friends không chạy |
+| `LF_FB_APP_ID`, `LF_FB_APP_SECRET`, `LF_GOOGLE_CLIENT_ID`, `LF_GOOGLE_CLIENT_SECRET`, `LF_GOOGLE_MAPS_API_KEY` | Lấy ở trang quản lý ứng dụng của Facebook và Google |
+| `LF_JWT_KEY` | Key mới để ký các phiên đăng nhập của local.friends: `openssl rand -hex 32` |
+| `LF_ADMIN_PASSWORD` | Mật khẩu mới cho `admin@gmail.com`, tài khoản quản trị của local.friends. Nó cũng thay mật khẩu cũ từng nằm trong code |
+| `LF_CLOUDINARY_CLOUD_NAME`, `LF_CLOUDINARY_API_KEY`, `LF_CLOUDINARY_API_SECRET` | Lấy ở trang quản lý Cloudinary. local.friends lưu ảnh đại diện ở đó |
 | `LF_EMAIL_USERNAME`, `LF_EMAIL_PASSWORD` | Địa chỉ Gmail và app password 16 ký tự, không có dấu cách. Cũng dùng để gửi cảnh báo |
 | `GT_EMAIL_USERNAME`, `GT_EMAIL_PASSWORD` | Tương tự, cho GiveAndTake |
 | `GT_CLOUDINARY_CLOUD_NAME`, `GT_CLOUDINARY_API_KEY`, `GT_CLOUDINARY_API_SECRET` | Lấy ở trang quản lý Cloudinary. GiveAndTake lưu ảnh ở đó |
 
-Các secret tuỳ chọn để an toàn hơn: [Hoàn thiện cài đặt](docs/setup.vi.md#các-secret-nên-có).
+Các secret tuỳ chọn, để an toàn hơn và cho ứng dụng mobile: [Hoàn thiện cài đặt](docs/setup.vi.md#các-secret-nên-có).
 
 ### Bước 5: Deploy hạ tầng
 
@@ -201,6 +210,7 @@ Không có các phần này thì ứng dụng vẫn chạy, nhưng mỗi phần 
    |---|---|
    | `https://vfriends.info` | local.friends, frontend |
    | `https://vfriends.info/api/home` | local.friends, backend |
+   | `https://vfriends.info/api/v1/account/health` | local.friends, phần đăng nhập và database |
    | `https://give.vfriends.info` | GiveAndTake, frontend |
    | `https://give.vfriends.info/api/cities/` | GiveAndTake, backend và database |
 
@@ -209,25 +219,15 @@ Không có các phần này thì ứng dụng vẫn chạy, nhưng mỗi phần 
 3. **Lưu mọi secret trong trình quản lý mật khẩu.** GitHub không cho xem lại secret. Thiếu `BACKUP_ENCRYPTION_PASSWORD` thì
    không ai đọc được các bản backup ở nơi khác.
 4. **Mở các trang quản trị và cài Grafana:** [Hoàn thiện cài đặt](docs/setup.vi.md).
-5. **Đưa secret ra khỏi code của local.friends.** JWT key đang nằm trong `appsettings.json`, mật khẩu của tài khoản quản
-   trị mẫu nằm trong `DbInitializer.cs`. Ai đọc được code thì có thể đăng nhập với quyền quản trị. Nhớ đổi cả hai trên
-   prod. Key mới có thể đặt bằng `JWT__Key` trong `argocd_localfriends_secrets`, ở file
-   [argocd/defaults/main.yml](ansible/roles/argocd/defaults/main.yml). Đổi key thì mọi người phải đăng nhập lại một lần.
-6. **Sửa migration của local.friends trước khi phát hành nhánh `feature/mobile`.** `DbInitializerExtensions.cs` bỏ qua mọi
-   migration mới khi đã có bảng `PriceByLevel`. Vì vậy prod sẽ thiếu các bảng của refresh token và device token, và những
-   chức năng dùng chúng sẽ lỗi. Trước tiên kiểm tra bảng `__EFMigrationsHistory` trên prod có dòng
-   `20250701122625_InitialCreate`, chưa có thì thêm vào. Sau đó bỏ điều kiện này trong code.
-7. **Cho local.friends một user SQL Server riêng.** Hiện nó đăng nhập bằng `sa`, nên ai chiếm được ứng dụng là chiếm được cả
-   SQL Server. Tạo login mới chỉ có quyền `db_owner` trên database `amiSvietApi`, rồi đổi `User ID` và `Password` trong
-   `LF_DB_CONNECTIONSTRINGS`. GiveAndTake thì chỉ cần đặt secret [`GT_APP_DB_PASS`](docs/setup.vi.md#các-secret-nên-có).
-8. **Nâng cấp mỗi tháng.** Bản vá bảo mật không tự cài. Đặt lịch nhắc để chạy [lệnh nâng cấp](#nâng-cấp-tất-cả) và cập nhật
+5. **Cho mỗi ứng dụng một user database riêng.** Khi chưa làm, local.friends đăng nhập bằng `sa` và GiveAndTake bằng user
+   quản trị, nên ai chiếm được ứng dụng là chiếm được cả server database. Chỉ còn thiếu secret `LF_APP_DB_PASS` và
+   `GT_APP_DB_PASS`: [Cách làm](docs/setup.vi.md#các-secret-nên-có).
+6. **Nâng cấp mỗi tháng.** Bản vá bảo mật không tự cài. Đặt lịch nhắc để chạy [lệnh nâng cấp](#nâng-cấp-tất-cả) và cập nhật
    máy Proxmox trên trang web của nó.
-9. **Ghi lại ngày hết hạn của `GH_TOKEN`.** Token hết hạn thì không phát hành được bản mới và K3s không tải được image,
+7. **Ghi lại ngày hết hạn của `GH_TOKEN`.** Token hết hạn thì không phát hành được bản mới và K3s không tải được image,
    mà không có cảnh báo nào. Đặt lịch nhắc để thay trước ngày đó, rồi chạy lại Infrastructure CD.
-10. **Nâng cấp nền tảng của các ứng dụng.** Từ năm 2026 các bản này không còn được vá bảo mật: .NET 8 trong local.friends
-    (lên .NET 10), và Node 20 trong GiveAndTake (lên Node 24).
-11. **Bỏ container privileged.** Hiện ai chiếm được một container thì gần như chiếm được cả máy Proxmox. Đây là việc lớn
-    nhất, và cần có backup ở nơi khác trước: [Kế hoạch](docs/migration.md) (tiếng Anh).
+8. **Bỏ container privileged.** Hiện ai chiếm được một container thì gần như chiếm được cả máy Proxmox. Đây là việc lớn
+   nhất, và cần có backup ở nơi khác trước: [Kế hoạch](docs/migration.md) (tiếng Anh).
 
 ## Nâng cấp tất cả
 

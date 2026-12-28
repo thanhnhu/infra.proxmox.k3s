@@ -31,6 +31,24 @@ flowchart LR
   BE --> DB[(database)]
 ```
 
+Bên trong K3s, local.friends có nhiều service hơn GiveAndTake:
+
+```mermaid
+flowchart LR
+  TR["Traefik"] -->|/| FE["frontend"]
+  TR -->|/api| BE["backend"]
+  TR -->|/api/v1/account| ID["identity<br>tài khoản, đăng nhập"]
+  BE --> MQ["rabbitmq"]
+  ID --> MQ
+  MQ --> NO["notification<br>gửi mail"]
+  BE --> DB[(SQL Server)]
+  ID --> DB
+```
+
+- `backend` và `identity` dùng chung một database và một JWT key. Chỉ `backend` thay đổi cấu trúc bảng, lúc nó khởi động.
+- `rabbitmq` chỉ chuyển yêu cầu gửi mail, và không lưu gì xuống ổ đĩa. Khi nó sập, trang web vẫn chạy, chỉ mất các mail
+  trong lúc đó.
+
 - Router không cần mở cổng nào. Connector chủ động kết nối tới Cloudflare, không phải ngược lại.
 - Có hai connector, nên `github-runner` sập thì các trang web vẫn chạy.
 - Các trang quản trị đi chung tunnel này, nhưng connector từ chối mọi request chưa qua

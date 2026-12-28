@@ -9,6 +9,18 @@ spec:
     - host: {{ required "ingress.host is required" .Values.ingress.host | quote }}
       http:
         paths:
+          {{- /* Traefik tries the longest path first, so these win over the shorter ones below */}}
+          {{- range $name, $app := include "web-app.services" . | fromYaml }}
+          {{- range $app.paths }}
+          - path: {{ . }}
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  number: {{ $app.port }}
+          {{- end }}
+          {{- end }}
           {{- range .Values.ingress.backendPaths }}
           - path: {{ . }}
             pathType: ImplementationSpecific

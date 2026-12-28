@@ -47,11 +47,26 @@ argocd_apps:
     secrets: "{{ argocd_giveandtake_secrets }}"
 
 argocd_localfriends_secrets:
-  ConnectionStrings__DefaultConnection: "{{ lf_db_connection_string }}"
+  # When a setting is there twice, SQL Server clients take the last one
+  ConnectionStrings__DefaultConnection: >-
+    {{ lf_db_connection_string if lf_app_db_password | length == 0
+       else lf_db_connection_string | trim | regex_replace(';*$', '') ~ ';User ID=' ~ lf_app_db_user
+            ~ ';Password="' ~ lf_app_db_password | replace('"', '""') ~ '"' }}
+  JWT__Key: "{{ lf_jwt_key }}"
+  Seed__AdminPassword: "{{ lf_admin_password }}"
+  RabbitMQ__Username: localfriends
+  RabbitMQ__Password: "{{ lf_rabbitmq_password }}"
   Authentication__Facebook__AppId: "{{ lf_facebook_app_id }}"
   Authentication__Facebook__AppSecret: "{{ lf_facebook_app_secret }}"
   Authentication__Google__ClientId: "{{ lf_google_client_id }}"
   Authentication__Google__ClientSecret: "{{ lf_google_client_secret }}"
+  # The web client id above is always accepted, Android uses it too
+  Authentication__Google__AllowedAudiences__0: "{{ lf_google_ios_client_id }}"
+  Authentication__Apple__ClientIds__0: "{{ lf_apple_client_id }}"
+  Firebase__CredentialsJson: "{{ lf_firebase_credentials_json }}"
+  Cloudinary__CloudName: "{{ lf_cloudinary_cloud_name }}"
+  Cloudinary__ApiKey: "{{ lf_cloudinary_api_key }}"
+  Cloudinary__ApiSecret: "{{ lf_cloudinary_api_secret }}"
   GOOGLE_MAPS_API_KEY: "{{ lf_google_maps_api_key }}"
   Email__Enabled: "{{ lf_email_enabled }}"
   Email__Host: "{{ lf_email_host }}"

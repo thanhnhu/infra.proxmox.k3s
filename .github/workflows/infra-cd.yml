@@ -101,6 +101,15 @@ jobs:
           # local.friends
           MSSQL_SA_PASS: ${{ secrets.MSSQL_SA_PASS }}
           LF_DB_CONNECTIONSTRINGS: ${{ secrets.LF_DB_CONNECTIONSTRINGS }}
+          LF_APP_DB_PASS: ${{ secrets.LF_APP_DB_PASS }}
+          LF_JWT_KEY: ${{ secrets.LF_JWT_KEY }}
+          LF_ADMIN_PASSWORD: ${{ secrets.LF_ADMIN_PASSWORD }}
+          LF_CLOUDINARY_CLOUD_NAME: ${{ secrets.LF_CLOUDINARY_CLOUD_NAME }}
+          LF_CLOUDINARY_API_KEY: ${{ secrets.LF_CLOUDINARY_API_KEY }}
+          LF_CLOUDINARY_API_SECRET: ${{ secrets.LF_CLOUDINARY_API_SECRET }}
+          LF_GOOGLE_IOS_CLIENT_ID: ${{ secrets.LF_GOOGLE_IOS_CLIENT_ID }}
+          LF_APPLE_CLIENT_ID: ${{ secrets.LF_APPLE_CLIENT_ID }}
+          LF_FIREBASE_CREDENTIALS_JSON: ${{ secrets.LF_FIREBASE_CREDENTIALS_JSON }}
           LF_FB_APP_ID: ${{ secrets.LF_FB_APP_ID }}
           LF_FB_APP_SECRET: ${{ secrets.LF_FB_APP_SECRET }}
           LF_GOOGLE_CLIENT_ID: ${{ secrets.LF_GOOGLE_CLIENT_ID }}
