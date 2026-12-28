@@ -25,7 +25,7 @@ Prod chạy `2.0.0` từ 28/12/2026, trên `database` (110) và `k3s-master` (12
 1. Đặt Cloudflare Access, và xem lại các địa chỉ của tunnel:
    [Mở các trang quản trị](setup.vi.md#mở-các-trang-quản-trị). Tunnel hiện do trang Cloudflare quản lý, nên cấu hình tunnel
    trong repo này chưa có tác dụng.
-2. Chạy thử nút *Release*. Hai lần đầu, SHA của image được ghi tay vào `helm/values`.
+2. Chạy thử nút *Release*. Tới giờ SHA của image vẫn được ghi tay vào `helm/values`.
 3. Làm danh sách [Nên làm thêm](../README.vi.md#nên-làm-thêm).
 4. APK của local.friends đã ký, tải được ở https://vfriends.info/downloads/localfriends.apk. Còn thiếu: thông báo đẩy (cần
    Firebase), đăng nhập Google và Facebook trong app, và iOS (cần Apple Developer). Xem `docs/mobile.vi.md` của repo đó.
