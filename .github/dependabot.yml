@@ -1,0 +1,15 @@
+# New versions of the GitHub actions, as pull requests against the version branch. Everything else: scripts/upgrade.py
+# Change target-branch when a new version branch starts. Major versions need work by hand, so they are left out.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: "2.0.0"
+    schedule:
+      interval: monthly
+    groups:
+      minor:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

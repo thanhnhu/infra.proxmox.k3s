@@ -4,7 +4,7 @@ secretName: localfriends-secrets
 
 backend:
   repository: ghcr.io/thanhnhu/localfriends-be
-  tag: "6e8386facc22e33c639e16a41b84fb21e5a1ed00"
+  tag: "3cf5e4742d3bbef4561eaa37b1acb9a0d4934e1b"
   port: 5000
   healthPath: /health
   env:
@@ -15,7 +15,7 @@ backend:
 
 frontend:
   repository: ghcr.io/thanhnhu/localfriends-fe
-  tag: "3cdf3f8a9cab0f2fb26fdffb03484fdb60b28fd4"
+  tag: "3cf5e4742d3bbef4561eaa37b1acb9a0d4934e1b"
   port: 80
   configFile:
     key: config.json
@@ -25,15 +25,17 @@ extraServices:
   # Accounts: register, sign-in, tokens, profile
   identity:
     repository: ghcr.io/thanhnhu/localfriends-identity
-    tag: "6e8386facc22e33c639e16a41b84fb21e5a1ed00"
+    tag: "3cf5e4742d3bbef4561eaa37b1acb9a0d4934e1b"
     port: 5002
     paths:
       - /api/v1/account
       - /api/account # Old clients
+    env:
+      App__WebUrl: "https://vfriends.info" # For the links in emails
   # Sends the emails that the other services ask for through RabbitMQ
   notification:
     repository: ghcr.io/thanhnhu/localfriends-notification
-    tag: "6e8386facc22e33c639e16a41b84fb21e5a1ed00"
+    tag: "3cf5e4742d3bbef4561eaa37b1acb9a0d4934e1b"
     port: 5003
     # It only gets what it needs, not the database password or the JWT key
     envFromSecret: false
@@ -57,7 +59,7 @@ extraServices:
   # docs/architecture.md of local.friends
   downloads:
     repository: ghcr.io/thanhnhu/localfriends-downloads
-    tag: "b3cdef3919ca2f0346c504e270313a02fcb1570f"
+    tag: "3cf5e4742d3bbef4561eaa37b1acb9a0d4934e1b"
     port: 80
     paths:
       - /downloads

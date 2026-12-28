@@ -30,6 +30,18 @@ Prod chạy `2.0.0` từ 28/12/2026, trên `database` (110) và `k3s-master` (12
 4. APK của local.friends đã ký, tải được ở https://vfriends.info/downloads/localfriends.apk. Còn thiếu: thông báo đẩy (cần
    Firebase), đăng nhập Google và Facebook trong app, và iOS (cần Apple Developer). Xem `docs/mobile.vi.md` của repo đó.
 
+Sau lần review cuối ngày 28/12/2026, cả hai app đã được sửa về quyền truy cập, thông tin cá nhân, đăng nhập và có test tự động
+chạy trước khi build image. Hai repo public (repo này và GiveAndTake) chặn xoá và force push các nhánh phiên bản, và workflow
+của người ngoài phải được duyệt. Dependabot mở pull request mỗi tháng, chỉ cho bản nâng cấp nhỏ. Quyết định của chủ repo, đừng
+"sửa" lại:
+
+- GiveAndTake: quyền với tin nhắn và ảnh của bài đăng giữ như hiện tại.
+- local.friends: chỉ chủ hành trình và quản trị viên sửa được hành trình. Quyền của guider với đặt chỗ giữ như hiện tại. Tìm
+  kiếm bị lỗi thì trả về danh sách rỗng, lỗi nằm trong log.
+
+Để lại, vì là việc lớn riêng: nâng cấp Angular 18 của local.friends (phần lớn cảnh báo `npm audit` còn lại nằm ở đó), và trang
+Dashboard, Tin nhắn của web local.friends, đang ẩn vì chưa có API.
+
 ## Chưa thử trên hệ thống thật
 
 Đã chạy thật ngày 28/12/2026: build image, Terraform, Ansible, ArgoCD, backup trên `database`, dựng lại hai container và nâng
