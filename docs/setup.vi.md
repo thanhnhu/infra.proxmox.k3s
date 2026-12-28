@@ -30,6 +30,13 @@ Mỗi secret bịt một lỗ hổng. Thêm xong thì chạy deploy: Actions →
 Tạo cả hai cặp key bằng `ssh-keygen -t ed25519 -N '' -f <file>`. Dán toàn bộ file private, gồm cả dòng đầu và dòng cuối.
 Deploy key thì thêm ở Settings → Deploy keys, không cấp quyền ghi.
 
+**Link tải ứng dụng mobile** của local.friends không phải secret. Điền vào `MobileApp__AndroidApkUrl`,
+`MobileApp__AndroidStoreUrl` và `MobileApp__IosStoreUrl` trong
+[localfriends.yaml](../helm/values/localfriends.yaml) rồi push lên nhánh phiên bản. Footer của trang web hiện các link đã điền.
+Workflow *Mobile Build* của local.friends build file APK và đăng ở
+`https://github.com/thanhnhu/infra.proxmox.k3s/releases/download/mobile-2.0.0/localfriends.apk`. Các secret cần cho việc này
+nằm trong `docs/mobile.vi.md` của repo đó.
+
 ## Mở các trang quản trị
 
 Các trang quản trị và ba trang dev trả về 403 khi truy cập từ internet cho tới khi làm xong bước này. Trong mạng ở nhà thì

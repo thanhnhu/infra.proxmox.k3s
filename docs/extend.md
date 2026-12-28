@@ -44,7 +44,7 @@ looks different, for example one that needs a disk, gets its own chart instead o
    are not in use.
 2. Delete `count = 0` from `module "k3s_worker"` in [main.tf](../terraform/environments/prod/main.tf).
 3. Remove the `#` in front of the two lines of `k3s-worker` in [hosts.yml](../ansible/inventories/prod/hosts.yml).
-4. Push to `master`. The worker gets the K3s version of the master, access to the databases, and monitoring. Later
+4. Push to the version branch. The worker gets the K3s version of the master, access to the databases, and monitoring. Later
    upgrades include it.
 
 **For a tool that must keep running when K3s is down:** copy a module in `main.tf`, add the machine to the inventory in
@@ -88,7 +88,7 @@ qm template 9000
 
 It is switched off for now.
 
-1. Remove the first `#` in front of `semaphore` in [playbook.yml](../ansible/playbook.yml) and push to `master`.
+1. Remove the first `#` in front of `semaphore` in [playbook.yml](../ansible/playbook.yml) and push to the version branch.
 2. Open http://192.168.2.200:3000. User: `LXC_USER`, password: `LXC_PASSWORD`.
 3. Key Store → New Key → Login with password: the user and password of the machines.
 4. Repositories → New Repository → Path: `/etc/semaphore/playbooks`. This is the `ansible` folder of this repository.

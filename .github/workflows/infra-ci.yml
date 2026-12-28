@@ -2,6 +2,14 @@ name: Infrastructure CI
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - '[0-9]+.[0-9]+.[0-9]+' # a version, e.g. 2.0.0
+    paths:
+      - '.github/**'
+      - 'terraform/**'
+      - 'ansible/**'
+      - 'helm/**'
   pull_request:
     paths:
       - '.github/**'

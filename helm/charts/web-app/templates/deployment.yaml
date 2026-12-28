@@ -37,9 +37,13 @@ spec:
             - secretRef:
                 name: {{ required "secretName is required" $.Values.secretName }}
           {{- end }}
-          {{- with $app.envKeys }}
+          {{- if or $app.envKeys $app.env }}
           env:
-            {{- range . }}
+            {{- range $key, $value := $app.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- range $app.envKeys }}
             - name: {{ . }}
               valueFrom:
                 secretKeyRef:

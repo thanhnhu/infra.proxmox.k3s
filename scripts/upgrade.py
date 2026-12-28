@@ -2,8 +2,8 @@
 
     python scripts/upgrade.py             write the newest versions into the repository
     python scripts/upgrade.py --major     also new major versions, which can break things: read their release notes
-    python scripts/upgrade.py --deploy    the same, then commit and push the current branch, dev or master, which
-                                          starts the deployment there
+    python scripts/upgrade.py --deploy    the same, then commit and push the current branch, dev or a version
+                                          such as 2.0.0, which starts the deployment there
 
 Needs Python 3.9+, Git, and Terraform for the provider lock file. Nothing is written if a source does not answer.
 """
@@ -125,13 +125,13 @@ def lock_providers(files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--major", action="store_true", help="also upgrade to new major versions")
-    parser.add_argument("--deploy", action="store_true", help="commit and push dev or master afterwards")
+    parser.add_argument("--deploy", action="store_true", help="commit and push dev or the version branch afterwards")
     options = parser.parse_args()
 
     if options.deploy:
         branch = run("git", "branch", "--show-current")
-        if branch not in ("dev", "master") or run("git", "status", "--porcelain"):
-            sys.exit("--deploy needs the dev or master branch without uncommitted changes")
+        if not re.fullmatch(r"dev|\d+\.\d+\.\d+", branch) or run("git", "status", "--porcelain"):
+            sys.exit("--deploy needs the branch dev or a version such as 2.0.0, without uncommitted changes")
         run("git", "pull", "--ff-only", "--quiet")
 
     # newline="" keeps the line endings of the working copy
@@ -225,7 +225,7 @@ def main():
         run("git", "push", "--quiet", "origin", branch)
         print("\nPushed. Follow the deployment in the Actions tab on GitHub.")
     else:
-        print("\nWritten. Check with `git diff`, then commit and push to dev or master to deploy.")
+        print("\nWritten. Check with `git diff`, then commit and push dev or the version branch to deploy.")
 
 
 if __name__ == "__main__":

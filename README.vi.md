@@ -8,7 +8,7 @@ Mọi thứ chạy trên máy Proxmox ở nhà. Prod và dev có server và data
 
 | | Prod | Dev (đã chuẩn bị, [chưa dựng](docs/dev.vi.md)) |
 |---|---|---|
-| Deploy khi push lên | `master` | `dev` |
+| Deploy khi push lên | nhánh phiên bản ghi trong `PROD_VERSION`, hiện là `2.0.0` | `dev` |
 | K3s | `k3s-master` 192.168.2.120 | `k3s-dev` 192.168.2.220 |
 | Database | `database` 192.168.2.110 | `database-dev` 192.168.2.210 |
 | local.friends | vfriends.info | dev.vfriends.info |
@@ -45,7 +45,7 @@ Cả hai dùng chung `github-runner` 192.168.2.200. Máy này cũng chạy Cloud
    - Thêm secret `LF_JWT_KEY`, nên thêm luôn `LF_ADMIN_PASSWORD` và `LF_CLOUDINARY_*`
      ([bước 4](#bước-4-đặt-github-secrets)). Thiếu `LF_JWT_KEY` thì lần deploy dừng lại trước khi đụng tới các ứng dụng.
      Mọi người dùng phải đăng nhập lại một lần.
-   - Merge nhánh `2.0.0` của nó vào `master` và chờ workflow build xong bốn image, rồi làm tiếp ngay.
+   - Push nhánh `2.0.0` của nó và chờ workflow build xong bốn image.
    - Đừng phát hành local.friends 2.0.0 khi chưa có hạ tầng của phiên bản này, hoặc ngược lại. Hai phần phải đi cùng nhau.
 4. Chọn lúc vắng khách, vì các ứng dụng sẽ khởi động lại. Backup trước, vì lần deploy này không tự backup:
    ```bash
@@ -61,7 +61,7 @@ Cả hai dùng chung `github-runner` 192.168.2.200. Máy này cũng chạy Cloud
    pct restore 110 /var/lib/vz/dump/vzdump-lxc-110-<date>.tar.zst --force --storage local-lvm
    pct start 110
    ```
-5. Merge vào `master`. Deploy tự chạy: Actions → Infrastructure CD. Các ứng dụng cũng sẽ lấy image mới nhất.
+5. Đặt `PROD_VERSION` thành `2.0.0` rồi chạy deploy, xem [bước 5](#bước-5-deploy-hạ-tầng).
 6. Làm [bước 6](#bước-6-phát-hành-ứng-dụng) và [bước 7](#bước-7-kiểm-tra).
 7. Chỉ sau lần deploy đầu tiên của phiên bản này: thay token trong `GH_TOKEN` bằng token mới rồi xoá token cũ, vì token cũ
    còn nằm trong lịch sử của ArgoCD. Khi mọi thứ đã ổn, xoá hai bản backup ở bước 4, vì bên trong có mật khẩu.
@@ -162,7 +162,7 @@ Settings → Secrets and variables → Actions → New repository secret. Cần 
 | `GT_DB_NAME`, `GT_DB_USER`, `GT_DB_PASS` | Tên, user quản trị và mật khẩu của database PostgreSQL. Database được tạo bằng các giá trị này |
 | `LF_FB_APP_ID`, `LF_FB_APP_SECRET`, `LF_GOOGLE_CLIENT_ID`, `LF_GOOGLE_CLIENT_SECRET`, `LF_GOOGLE_MAPS_API_KEY` | Lấy ở trang quản lý ứng dụng của Facebook và Google |
 | `LF_JWT_KEY` | Key mới để ký các phiên đăng nhập của local.friends: `openssl rand -hex 32` |
-| `LF_ADMIN_PASSWORD` | Mật khẩu mới cho `admin@gmail.com`, tài khoản quản trị của local.friends. Nó cũng thay mật khẩu cũ từng nằm trong code |
+| `LF_ADMIN_PASSWORD` | Mật khẩu mới cho tài khoản quản trị của local.friends. Nó cũng thay mật khẩu cũ từng nằm trong code |
 | `LF_CLOUDINARY_CLOUD_NAME`, `LF_CLOUDINARY_API_KEY`, `LF_CLOUDINARY_API_SECRET` | Lấy ở trang quản lý Cloudinary. local.friends lưu ảnh đại diện ở đó |
 | `LF_EMAIL_USERNAME`, `LF_EMAIL_PASSWORD` | Địa chỉ Gmail và app password 16 ký tự, không có dấu cách. Cũng dùng để gửi cảnh báo |
 | `GT_EMAIL_USERNAME`, `GT_EMAIL_PASSWORD` | Tương tự, cho GiveAndTake |
@@ -172,10 +172,15 @@ Các secret tuỳ chọn, để an toàn hơn và cho ứng dụng mobile: [Hoà
 
 ### Bước 5: Deploy hạ tầng
 
-Actions → Infrastructure CD → Run workflow → nhánh `master`.
+Mỗi phiên bản có một nhánh riêng, ở repo này và ở repo của các ứng dụng: `1.0.0`, `2.0.0`. Không cần merge vào `master` để
+deploy. Trên GitHub, trong repo này:
+
+1. Settings → Secrets and variables → Actions → Variables → `PROD_VERSION` = `2.0.0`. Prod chỉ nhận đúng nhánh này.
+2. Settings → General → Default branch → `2.0.0`. GitHub chỉ hiện nút *Release* với workflow nằm trên nhánh mặc định.
+3. Actions → Infrastructure CD → Run workflow → nhánh `2.0.0`.
 
 Workflow này tạo các máy, cài mọi thứ và khởi động các ứng dụng. Có thể chạy lại bất cứ lúc nào. Về sau, mỗi lần push lên
-`master` có thay đổi Terraform hoặc Ansible là nó tự chạy.
+nhánh đó có thay đổi Terraform hoặc Ansible là nó tự chạy.
 
 ### Bước 6: Phát hành ứng dụng
 
@@ -235,7 +240,7 @@ Không có các phần này thì ứng dụng vẫn chạy, nhưng mỗi phần 
 python scripts/upgrade.py --deploy
 ```
 
-Chạy trên nhánh `master`. Lệnh này ghi các phiên bản mới nhất vào repo rồi push, sau đó deploy tự chạy.
+Chạy trên nhánh ghi trong `PROD_VERSION`. Lệnh này ghi các phiên bản mới nhất vào repo rồi push, sau đó deploy tự chạy.
 [Đọc trước khi chạy](docs/operations.vi.md#nâng-cấp-tất-cả)
 
 ## Tài liệu

@@ -9,17 +9,25 @@ English | [Tiếng Việt](operations.vi.md) | [All pages](../README.md)
 - [Addresses and logins](#addresses-and-logins)
 - [Look into K3s](#look-into-k3s)
 - [Check the tunnel](#check-the-tunnel)
+- [Start a new version](#start-a-new-version)
 - [Rebuild a machine](#rebuild-a-machine)
 
 ## Release an app
 
-1. Push to the app's repository and wait until its images are built.
+1. Push to the version branch of the app's repository, e.g. `2.0.0`, and wait until its images are built.
 2. Actions → [Release](../.github/workflows/release.yml) → Run workflow → `dev`. ArgoCD deploys the newest images to dev
    within about 3 minutes.
 3. Test the app in dev.
 4. Run it again with `prod`. Prod gets exactly the images that dev runs.
 
 As long as dev is not built, choose `prod` right away. It then takes the newest images.
+
+## Start a new version
+
+1. Create the branch, e.g. `3.0.0`, in all three repositories. Its images are built, but prod does not change.
+2. To try it in dev: Release with `dev` and *version* `3.0.0`.
+3. When it is ready, change `PROD_VERSION` and the default branch of this repository to `3.0.0`. Release to `prod`, then
+   run Infrastructure CD on that branch.
 
 ## Roll an app back
 
@@ -45,8 +53,8 @@ python scripts/upgrade.py --deploy
 It writes the newest versions into the repository, commits and pushes. The push starts the deployment, which upgrades the
 servers.
 
-- **With dev:** run it on the branch `dev`, check dev, then merge `dev` into `master`.
-- **Without dev:** run it on `master`. To see the changes first, run it without `--deploy` and check `git diff`.
+- **With dev:** run it on the branch `dev`, check dev, then merge `dev` into the version branch.
+- **Without dev:** run it on the version branch. To see the changes first, run it without `--deploy` and check `git diff`.
 
 | Upgraded | How |
 |---|---|
@@ -132,4 +140,4 @@ repository.
    echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com trixie main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
    sudo apt update && sudo apt install -y terraform
    ```
-3. Actions → Infrastructure CD → Run workflow, on `master`.
+3. Actions → Infrastructure CD → Run workflow, on the version branch.

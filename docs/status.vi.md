@@ -6,23 +6,28 @@ Cập nhật: 28/12/2026. Trang này chỉ có tiếng Việt. Làm xong việc 
 
 ## Đang ở đâu
 
-Cả ba repo có cùng cách đặt nhánh. Prod vẫn chạy `1.0.0`, chưa có pull request nào.
+Cả ba repo có cùng cách đặt nhánh. Build và deploy chạy từ nhánh phiên bản, không merge vào `master`. Prod chạy nhánh ghi
+trong biến `PROD_VERSION` của repo này.
 
 | Repo | `1.0.0` | `2.0.0` |
 |---|---|---|
 | infra.proxmox.k3s | `master` lúc 28/12/2026 | `feature/dev`, cộng phần chạy các service mới của local.friends |
 | local.friends | `master` lúc 28/12/2026 | `feature/microservices` và `feature/mobile` gộp lại, .NET 10, không còn secret trong code |
-| GiveAndTake | `master` lúc 28/12/2026 | Node 24. Chưa có microservices và mobile, vì repo này không có hai nhánh đó |
+| GiveAndTake | `master` lúc 28/12/2026 | Node 24. Không làm microservices và mobile |
 
 Đã làm những gì trong repo này và vì sao: [Thay đổi](changes.vi.md).
 
 ## Việc tiếp theo
 
-1. Tạo pull request từ `2.0.0` vào `master` trong cả ba repo, chờ các bước kiểm tra xanh.
-2. Làm theo [Cập nhật server đang chạy](../README.vi.md#cập-nhật-server-đang-chạy). Thêm secret và backup phải xong **trước
-   khi merge**. Merge local.friends trước, repo này sau.
+Thứ tự đã chọn: xoá `database` (110) và `k3s-master` (120) rồi dựng `2.0.0` từ đầu để tìm lỗi. Sau đó mới thử nâng cấp trên
+dữ liệu có sẵn. Hai database đã được backup về máy của chủ repo ngày 28/12/2026, ngoài repo này.
+
+1. Chờ image `2.0.0` build xong, xoá hai container, đặt `PROD_VERSION` = `2.0.0`, chạy Infrastructure CD.
+2. Khôi phục hai bản backup để thử nâng cấp từ dữ liệu thật.
 3. Làm danh sách [Nên làm thêm](../README.vi.md#nên-làm-thêm).
-4. Quyết định có làm microservices và mobile cho GiveAndTake không. Phải viết mới từ đầu.
+4. APK của local.friends được build bằng GitHub Actions, không cần Expo. Repo đó chưa có secret nào, nên APK mới chỉ để
+   thử và chưa được đăng. Thêm secret theo `docs/mobile.vi.md` của repo đó rồi [điền link tải](setup.vi.md#các-secret-nên-có). iOS cần
+   tài khoản Expo và Apple Developer.
 
 ## Chưa thử trên hệ thống thật
 
@@ -42,7 +47,7 @@ K3s với secret và user SQL Server do Ansible tạo, gồm cả nâng cấp t�
 
 | Phần | Cách bật |
 |---|---|
-| Môi trường dev | [Dev](dev.vi.md). Chưa kiểm tra máy Proxmox còn đủ 6 GB RAM trống không |
+| Môi trường dev | [Dev](dev.vi.md). VM id 210 và địa chỉ 192.168.2.210 đang bị container `game-server` chiếm, phải đổi trước |
 | K3s worker, Semaphore | [Mở rộng](extend.vi.md) |
 
 ## Cần nhớ

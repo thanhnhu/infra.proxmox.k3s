@@ -9,17 +9,25 @@
 - [Địa chỉ và đăng nhập](#địa-chỉ-và-đăng-nhập)
 - [Xem bên trong K3s](#xem-bên-trong-k3s)
 - [Kiểm tra tunnel](#kiểm-tra-tunnel)
+- [Bắt đầu một phiên bản mới](#bắt-đầu-một-phiên-bản-mới)
 - [Dựng lại một máy](#dựng-lại-một-máy)
 
 ## Phát hành ứng dụng
 
-1. Push lên repo của ứng dụng, chờ build image xong.
+1. Push lên nhánh phiên bản của ứng dụng, ví dụ `2.0.0`, chờ build image xong.
 2. Actions → [Release](../.github/workflows/release.yml) → Run workflow → `dev`. ArgoCD sẽ deploy image mới nhất lên dev
    trong khoảng 3 phút.
 3. Kiểm tra ứng dụng trên dev.
 4. Chạy lại lần nữa với `prod`. Prod nhận đúng những image mà dev đang chạy.
 
 Khi chưa dựng dev thì chọn `prod` luôn. Lúc đó prod lấy image mới nhất.
+
+## Bắt đầu một phiên bản mới
+
+1. Tạo nhánh, ví dụ `3.0.0`, trong cả ba repo. Image được build, nhưng prod không đổi.
+2. Muốn thử trên dev: chạy Release với `dev` và *version* là `3.0.0`.
+3. Khi đã sẵn sàng, đổi `PROD_VERSION` và nhánh mặc định của repo này thành `3.0.0`. Chạy Release lên `prod`, rồi chạy
+   Infrastructure CD trên nhánh đó.
 
 ## Quay lại bản cũ của ứng dụng
 
@@ -44,8 +52,8 @@ python scripts/upgrade.py --deploy
 
 Lệnh này ghi các phiên bản mới nhất vào repo, commit rồi push. Push xong thì deploy tự chạy và nâng cấp các server.
 
-- **Có dev:** chạy trên nhánh `dev`, kiểm tra dev, rồi merge `dev` vào `master`.
-- **Chưa có dev:** chạy trên `master`. Muốn xem trước thay đổi thì chạy không có `--deploy` rồi xem `git diff`.
+- **Có dev:** chạy trên nhánh `dev`, kiểm tra dev, rồi merge `dev` vào nhánh phiên bản.
+- **Chưa có dev:** chạy trên nhánh phiên bản. Muốn xem trước thay đổi thì chạy không có `--deploy` rồi xem `git diff`.
 
 | Được nâng cấp | Cách làm |
 |---|---|
@@ -131,4 +139,4 @@ hãy copy `/var/backups/infra` sang máy khác trước. Dựng xong thì [khôi
    echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com trixie main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
    sudo apt update && sudo apt install -y terraform
    ```
-3. Actions → Infrastructure CD → Run workflow, trên nhánh `master`.
+3. Actions → Infrastructure CD → Run workflow, trên nhánh phiên bản.

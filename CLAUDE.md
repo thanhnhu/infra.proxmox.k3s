@@ -8,8 +8,8 @@ never tried for real. Update it in the same commit as the work.
 
 ## Careful
 
-- A push to `master` reaches prod by itself: `terraform/`, `ansible/` and `infra-cd.yml` through GitHub Actions, `helm/`
-  through ArgoCD. The same goes for `dev` once the dev environment exists. Other branches deploy nothing.
+- A push to the version branch named in the repository variable `PROD_VERSION` (`2.0.0`) reaches prod by itself:
+  `terraform/`, `ansible/` and `infra-cd.yml` through GitHub Actions, `helm/` through ArgoCD. The same goes for `dev` once the dev environment exists. Other branches deploy nothing.
 - Commit or push only when the user asks.
 - Never put secrets in the repository. A new secret needs a line in `infra-cd.yml` and one in
   `ansible/group_vars/all/main.yml`.
@@ -24,7 +24,8 @@ never tried for real. Update it in the same commit as the work.
 - Semaphore stays commented out in `ansible/playbook.yml`. Later it runs on `github-runner`, not on its own server.
 - An app may have its own Helm chart (`chart` in `argocd_apps`). Without it, it uses `helm/charts/web-app`.
 - Contabo and Rancher are gone on purpose.
-- `1.0.0` is the base version and `2.0.0` the next one, in this repository and in both app repositories.
+- `1.0.0` is the base version and `2.0.0` the next one, in this repository and in both app repositories. Builds and
+  deployments come from the version branches. Do not merge them into `master`.
 
 ## Documentation
 

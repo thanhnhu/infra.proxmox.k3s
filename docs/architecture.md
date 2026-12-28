@@ -61,12 +61,12 @@ flowchart LR
 ```mermaid
 flowchart LR
   subgraph infra["Infrastructure"]
-    P["Push to master"] --> CD["infra-cd.yml<br>github-runner"]
+    P["Push to the branch<br>in PROD_VERSION"] --> CD["infra-cd.yml<br>github-runner"]
     CD --> TF["Terraform"] --> PVE["Proxmox:<br>the machines"]
     CD --> AN["Ansible"] --> SW["Software on<br>the machines"]
   end
   subgraph apps["Apps"]
-    A["Push to an app"] --> I["Image on ghcr.io"]
+    A["Push to a version<br>branch of an app"] --> I["Image on ghcr.io"]
     I --> R["release.yml"] --> H["Version in<br>helm/values"] --> AR["ArgoCD"] --> K["K3s"]
   end
 ```
@@ -74,6 +74,8 @@ flowchart LR
 - **Infrastructure:** first Terraform creates or changes the machines, then Ansible installs and configures the software.
 - **Apps:** Release writes the exact image version into this repository. ArgoCD notices that within about 3 minutes.
 - **Secrets** are in GitHub Secrets. Ansible passes them on to K3s and the databases.
+- **Versions:** each version is a branch with the same name in all three repositories. `PROD_VERSION` says which one runs
+  in prod. Preparing the next version in its own branch does not touch prod.
 - **Dev** works the same way, from the branch `dev`. See [Dev](dev.md).
 
 ## Monitoring and backups

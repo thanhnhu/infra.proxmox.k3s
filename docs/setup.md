@@ -30,6 +30,13 @@ Each one closes a gap. After adding them, run the deployment: Actions → Infras
 Create both key pairs with `ssh-keygen -t ed25519 -N '' -f <file>`. Paste the whole private file, including its first and
 last lines. The deploy key goes to Settings → Deploy keys, without write access.
 
+**The download links of the mobile app** of local.friends are not secret. Fill in `MobileApp__AndroidApkUrl`,
+`MobileApp__AndroidStoreUrl` and `MobileApp__IosStoreUrl` in [localfriends.yaml](../helm/values/localfriends.yaml) and push
+to the version branch. The footer of the website shows the links that are set. The workflow *Mobile Build* of
+local.friends builds the APK and publishes it at
+`https://github.com/thanhnhu/infra.proxmox.k3s/releases/download/mobile-2.0.0/localfriends.apk`. Its `docs/mobile.md` lists the
+secrets for that.
+
 ## Open the admin sites
 
 The admin sites and the three dev sites answer 403 from the internet until this is done. At home they work without it, see

@@ -1,7 +1,8 @@
 ---
 # Dev changes these four in inventories/dev/group_vars/dev.yml
 argocd_host: argocd.vfriends.info
-argocd_revision: HEAD # Branch of this repository. HEAD = default branch
+# Branch of this repository: the one that is being deployed. HEAD = default branch
+argocd_revision: "{{ lookup('env', 'GITHUB_REF_NAME') | default('HEAD', true) }}"
 argocd_dev_values: false
 argocd_secret_overrides: {} # { app: { KEY: value } }
 

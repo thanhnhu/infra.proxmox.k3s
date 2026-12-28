@@ -60,12 +60,12 @@ flowchart LR
 ```mermaid
 flowchart LR
   subgraph infra["Hạ tầng"]
-    P["Push lên master"] --> CD["infra-cd.yml<br>github-runner"]
+    P["Push lên nhánh<br>trong PROD_VERSION"] --> CD["infra-cd.yml<br>github-runner"]
     CD --> TF["Terraform"] --> PVE["Proxmox:<br>các máy"]
     CD --> AN["Ansible"] --> SW["Phần mềm<br>trên các máy"]
   end
   subgraph apps["Ứng dụng"]
-    A["Push lên repo ứng dụng"] --> I["Image trên ghcr.io"]
+    A["Push lên nhánh phiên bản<br>của ứng dụng"] --> I["Image trên ghcr.io"]
     I --> R["release.yml"] --> H["Phiên bản trong<br>helm/values"] --> AR["ArgoCD"] --> K["K3s"]
   end
 ```
@@ -73,6 +73,8 @@ flowchart LR
 - **Hạ tầng:** Terraform tạo hoặc sửa các máy trước, sau đó Ansible cài và cấu hình phần mềm.
 - **Ứng dụng:** Release ghi đúng phiên bản image vào repo này. ArgoCD nhận ra trong khoảng 3 phút.
 - **Secret** nằm trong GitHub Secrets. Ansible chuyển chúng vào K3s và database.
+- **Phiên bản:** mỗi phiên bản là một nhánh cùng tên trong cả ba repo. `PROD_VERSION` cho biết prod chạy nhánh nào. Chuẩn
+  bị bản mới trên nhánh riêng thì không đụng tới prod.
 - **Dev** hoạt động y như vậy, từ nhánh `dev`. Xem [Dev](dev.vi.md).
 
 ## Giám sát và backup

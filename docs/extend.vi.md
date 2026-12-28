@@ -44,7 +44,7 @@ riêng, không thêm tuỳ chọn vào `web-app`:
 1. Trên máy Proxmox, kiểm tra còn trống 2 GB RAM và 15 GB ổ đĩa, 192.168.2.121 và VM id 121 chưa ai dùng.
 2. Xoá `count = 0` trong `module "k3s_worker"` ở [main.tf](../terraform/environments/prod/main.tf).
 3. Bỏ dấu `#` ở đầu hai dòng của `k3s-worker` trong [hosts.yml](../ansible/inventories/prod/hosts.yml).
-4. Push lên `master`. Worker được cài cùng phiên bản K3s với master, được vào database và được giám sát. Các lần nâng cấp
+4. Push lên nhánh phiên bản. Worker được cài cùng phiên bản K3s với master, được vào database và được giám sát. Các lần nâng cấp
    sau cũng gồm cả worker.
 
 **Cho công cụ phải chạy được cả khi K3s sập:** copy một module trong `main.tf`, thêm máy vào inventory trong một nhóm
@@ -87,7 +87,7 @@ qm template 9000
 
 Hiện đang tắt.
 
-1. Bỏ dấu `#` đầu tiên trước `semaphore` trong [playbook.yml](../ansible/playbook.yml) rồi push lên `master`.
+1. Bỏ dấu `#` đầu tiên trước `semaphore` trong [playbook.yml](../ansible/playbook.yml) rồi push lên nhánh phiên bản.
 2. Mở http://192.168.2.200:3000. User: `LXC_USER`, mật khẩu: `LXC_PASSWORD`.
 3. Key Store → New Key → Login with password: user và mật khẩu của các máy.
 4. Repositories → New Repository → Path: `/etc/semaphore/playbooks`. Đây là thư mục `ansible` của repo này.

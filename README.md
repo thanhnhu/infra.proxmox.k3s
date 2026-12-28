@@ -8,7 +8,7 @@ Everything runs on Home Proxmox. Prod and dev have their own servers and databas
 
 | | Prod | Dev (prepared, [not built yet](docs/dev.md)) |
 |---|---|---|
-| Deployed by a push to | `master` | `dev` |
+| Deployed by a push to | the version branch in `PROD_VERSION`, now `2.0.0` | `dev` |
 | K3s | `k3s-master` 192.168.2.120 | `k3s-dev` 192.168.2.220 |
 | Databases | `database` 192.168.2.110 | `database-dev` 192.168.2.210 |
 | local.friends | vfriends.info | dev.vfriends.info |
@@ -44,7 +44,7 @@ Both use `github-runner` 192.168.2.200, which also runs the Cloudflare Tunnel an
 3. Prepare local.friends 2.0.0:
    - Add the secret `LF_JWT_KEY`, best also `LF_ADMIN_PASSWORD` and `LF_CLOUDINARY_*` ([step 4](#step-4-set-the-github-secrets)).
      Without `LF_JWT_KEY`, the deployment stops before it touches the apps. All users have to log in again once.
-   - Merge its branch `2.0.0` into `master` and wait until its workflow has built the four images. Then go on right away.
+   - Push its branch `2.0.0` and wait until its workflow has built the four images.
    - Do not release local.friends 2.0.0 without the infrastructure of this version, or the other way round. They belong
      together.
 4. Pick a quiet moment, because the apps restart. Back up first, because this deployment does not do it by itself:
@@ -61,8 +61,7 @@ Both use `github-runner` 192.168.2.200, which also runs the Cloudflare Tunnel an
    pct restore 110 /var/lib/vz/dump/vzdump-lxc-110-<date>.tar.zst --force --storage local-lvm
    pct start 110
    ```
-5. Merge into `master`. The deployment starts by itself: Actions → Infrastructure CD. The apps also get their newest
-   images.
+5. Set `PROD_VERSION` to `2.0.0` and run the deployment, see [step 5](#step-5-deploy-the-infrastructure).
 6. Do steps [6](#step-6-release-the-apps) and [7](#step-7-check-that-it-works).
 7. Only after the first deployment of this version: replace the token in `GH_TOKEN` with a new one and delete the old one,
    because it is still in the history of ArgoCD. Once everything works, delete both backups of step 4, because they contain
@@ -164,7 +163,7 @@ Settings → Secrets and variables → Actions → New repository secret. All of
 | `GT_DB_NAME`, `GT_DB_USER`, `GT_DB_PASS` | Name, administrator and password of the PostgreSQL database. It is created with these |
 | `LF_FB_APP_ID`, `LF_FB_APP_SECRET`, `LF_GOOGLE_CLIENT_ID`, `LF_GOOGLE_CLIENT_SECRET`, `LF_GOOGLE_MAPS_API_KEY` | From the Facebook and Google consoles |
 | `LF_JWT_KEY` | A new key that signs the logins of local.friends: `openssl rand -hex 32` |
-| `LF_ADMIN_PASSWORD` | A new password for `admin@gmail.com`, the administrator of local.friends. It also replaces the old password that was in the code |
+| `LF_ADMIN_PASSWORD` | A new password for the administrator of local.friends. It also replaces the old password that was in the code |
 | `LF_CLOUDINARY_CLOUD_NAME`, `LF_CLOUDINARY_API_KEY`, `LF_CLOUDINARY_API_SECRET` | From the Cloudinary dashboard. local.friends keeps its profile pictures there |
 | `LF_EMAIL_USERNAME`, `LF_EMAIL_PASSWORD` | Gmail address and 16-character app password, without spaces. Also used for the alerts |
 | `GT_EMAIL_USERNAME`, `GT_EMAIL_PASSWORD` | The same for GiveAndTake |
@@ -174,10 +173,16 @@ Optional secrets, for more safety and for the mobile app: [Finish the setup](doc
 
 ### Step 5: Deploy the infrastructure
 
-Actions → Infrastructure CD → Run workflow → branch `master`.
+Every version has its own branch, here and in the app repositories: `1.0.0`, `2.0.0`. Nothing is merged into `master` to
+deploy. In this repository on GitHub:
+
+1. Settings → Secrets and variables → Actions → Variables → `PROD_VERSION` = `2.0.0`. Prod only takes this branch.
+2. Settings → General → Default branch → `2.0.0`. GitHub only shows the *Release* button for workflows on the default
+   branch.
+3. Actions → Infrastructure CD → Run workflow → branch `2.0.0`.
 
 This creates the machines, installs everything and starts the apps. It can be run again at any time. Later, every push to
-`master` that changes Terraform or Ansible starts it by itself.
+that branch that changes Terraform or Ansible starts it by itself.
 
 ### Step 6: Release the apps
 
@@ -237,7 +242,7 @@ The apps run without these, but each one lowers a real risk. Best in this order:
 python scripts/upgrade.py --deploy
 ```
 
-Run it on `master`. It writes the newest versions into the repository and pushes, which starts the deployment.
+Run it on the branch in `PROD_VERSION`. It writes the newest versions into the repository and pushes, which starts the deployment.
 [Read this first](docs/operations.md#upgrade-everything)
 
 ## Documentation

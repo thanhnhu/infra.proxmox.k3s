@@ -1,6 +1,7 @@
 # Releases the apps by writing image versions into helm/values. ArgoCD deploys them within about 3 minutes.
-#   dev:  the newest images. Written to the `dev` branch
-#   prod: exactly the images that dev runs now, or the newest ones as long as there is no dev (see docs/operations.md)
+#   dev:  the newest images of a version. Written to the `dev` branch
+#   prod: written to the branch in the repository variable PROD_VERSION. Exactly the images that dev
+#         runs now, or the newest ones as long as there is no dev (see docs/operations.md)
 # To roll back, `git revert` the commit made here.
 name: Release
 
@@ -17,6 +18,9 @@ on:
         type: choice
         options: [all, giveandtake, localfriends]
         default: all
+      version:
+        description: Branch of the apps to take the newest images from. Empty = PROD_VERSION
+        type: string
 
 permissions:
   contents: write
@@ -31,7 +35,14 @@ jobs:
       TO: ${{ inputs.to }}
       APP: ${{ inputs.app }}
       DEV_ENABLED: ${{ vars.DEV_ENABLED }}
+      VERSION: ${{ inputs.version || vars.PROD_VERSION }}
     steps:
+      - name: Check that a version is set
+        if: vars.PROD_VERSION == ''
+        run: |
+          echo "::error::Set the repository variable PROD_VERSION, e.g. 2.0.0."
+          exit 1
+
       - name: Check that dev exists
         if: inputs.to == 'dev' && vars.DEV_ENABLED != 'true'
         run: |
@@ -40,7 +51,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.to == 'prod' && 'master' || 'dev' }}
+          ref: ${{ inputs.to == 'prod' && vars.PROD_VERSION || 'dev' }}
           fetch-depth: 0
 
       - name: Update helm/values

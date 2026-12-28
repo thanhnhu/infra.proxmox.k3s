@@ -1,10 +1,10 @@
 """Choose which images run in dev or prod, by writing their commit SHA into helm/values.
 
-    release.py dev  <app|all>             the newest images, the ones behind the `latest` tag
+    release.py dev  <app|all>             the newest images of the version in $VERSION, e.g. 2.0.0
     release.py prod <app|all>             the same, for prod
     release.py prod <app|all> <folder>    the images named in <folder>/<app>.yaml, which is what dev runs
 
-The app repositories push every build twice, as `latest` and as the commit SHA. Both tags are on
+The app repositories push every build twice, as the branch and as the commit SHA. Both tags are on
 the same package version, which is how the SHA is found. That needs GH_TOKEN with read:packages.
 """
 import json
@@ -20,6 +20,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def newest(owner, package):
+    branch = os.environ["VERSION"].replace("/", "-")
     request = urllib.request.Request(
         f"https://api.github.com/users/{owner}/packages/container/{package}/versions?per_page=100",
         headers={
@@ -31,11 +32,11 @@ def newest(owner, package):
         versions = json.load(response)
     for version in versions:
         tags = version["metadata"]["container"]["tags"]
-        if "latest" in tags:
+        if branch in tags:
             for tag in tags:
                 if SHA.fullmatch(tag):
                     return tag
-    sys.exit(f"{package}: no commit SHA next to the `latest` tag, so there is nothing to release")
+    sys.exit(f"{package}: no image built from the branch {branch}, so there is nothing to release")
 
 
 def tested(file):

@@ -17,7 +17,7 @@ nothing.
 5. Settings → Secrets and variables → Actions → Variables → New repository variable `DEV_ENABLED` = `true`.
 6. Create the branch. This starts the first deployment:
    ```bash
-   git switch master && git pull
+   git switch 2.0.0 && git pull # the version in PROD_VERSION
    git switch -c dev && git push -u origin dev
    ```
    If nothing starts, run Infrastructure CD by hand from the Actions tab, on branch `dev`.
@@ -29,7 +29,7 @@ The password of the `admin` user on both machines: `printf 'dev:%s' '<LXC_PASSWO
 
 ## Work with dev
 
-Push infrastructure changes to `dev`, check dev, then merge `dev` into `master` with a normal merge commit. A squash
+Push infrastructure changes to `dev`, check dev, then merge `dev` into the version branch with a normal merge commit. A squash
 merge makes the two branches conflict later.
 
 What is different in dev:

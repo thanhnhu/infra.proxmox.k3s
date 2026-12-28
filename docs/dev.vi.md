@@ -17,7 +17,7 @@ có tác dụng gì.
 5. Settings → Secrets and variables → Actions → Variables → New repository variable `DEV_ENABLED` = `true`.
 6. Tạo nhánh. Lần deploy đầu tiên sẽ bắt đầu từ đây:
    ```bash
-   git switch master && git pull
+   git switch 2.0.0 && git pull # phiên bản trong PROD_VERSION
    git switch -c dev && git push -u origin dev
    ```
    Nếu không thấy chạy, vào tab Actions chạy tay Infrastructure CD trên nhánh `dev`.
@@ -31,7 +31,7 @@ Mật khẩu của user `admin` trên cả hai máy dev: `printf 'dev:%s' '<LXC_
 
 ## Làm việc với dev
 
-Push thay đổi hạ tầng lên `dev`, kiểm tra trên dev, rồi merge `dev` vào `master` bằng merge commit bình thường. Nếu
+Push thay đổi hạ tầng lên `dev`, kiểm tra trên dev, rồi merge `dev` vào nhánh phiên bản bằng merge commit bình thường. Nếu
 squash merge thì về sau hai nhánh sẽ bị conflict.
 
 Dev khác prod ở chỗ:

@@ -16,6 +16,8 @@ backend:
   healthPath: /health
   # Load secretName as environment variables
   envFromSecret: true
+  # Settings that are not secret: { NAME: value }
+  env: {}
   resources:
     limits:
       cpu: 500m
@@ -31,6 +33,7 @@ frontend:
   replicaCount: 1
   healthPath: /
   envFromSecret: false
+  env: {}
   # Mount one key of secretName as a file: { key: config.json, mountPath: /path/config.json }
   configFile: {}
   # nginx serving static files
@@ -55,6 +58,7 @@ extraServiceDefaults:
   # Load the whole secret, or only some keys of it with envKeys
   envFromSecret: true
   envKeys: []
+  env: {}
   resources:
     limits:
       cpu: 500m
