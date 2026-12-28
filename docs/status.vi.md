@@ -34,7 +34,8 @@ Prod chạy `2.0.0` từ 28/12/2026, trên `database` (110) và `k3s-master` (12
 ## Chưa thử trên hệ thống thật
 
 Đã chạy thật ngày 28/12/2026: build image, Terraform, Ansible, ArgoCD, backup trên `database`, dựng lại hai container và nâng
-cấp dữ liệu thật. Lỗi tìm được và đã sửa: role `prometheus` không xoá được user cũ khi `node_exporter` cũ còn chạy. Các phần
+cấp dữ liệu thật. Lỗi tìm được và đã sửa: role `prometheus` không xoá được user cũ khi `node_exporter` cũ còn chạy, và
+database mới của local.friends thiếu stored procedure (WebApi giờ tự tạo). Các phần
 sau chưa từng chạy thật:
 
 - Workflow Release.
