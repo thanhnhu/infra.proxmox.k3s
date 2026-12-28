@@ -10,6 +10,7 @@
 - [Xem bên trong K3s](#xem-bên-trong-k3s)
 - [Kiểm tra tunnel](#kiểm-tra-tunnel)
 - [Bắt đầu một phiên bản mới](#bắt-đầu-một-phiên-bản-mới)
+- [Log và ổ SSD](#log-và-ổ-ssd)
 - [Dựng lại một máy](#dựng-lại-một-máy)
 
 ## Phát hành ứng dụng
@@ -116,6 +117,18 @@ systemctl status cloudflared
 journalctl -u cloudflared -n 50
 cat /etc/cloudflared/config.yml
 ```
+
+## Log và ổ SSD
+
+Log hệ thống chiếm phần lớn lượng ghi xuống SSD, nên được giữ trong RAM:
+
+| Máy | Log nằm ở đâu | Mất khi |
+|---|---|---|
+| Các máy của repo này | Chỉ trong RAM, tối đa 50 MB mỗi máy | Máy khởi động lại |
+| Máy Proxmox | Trong RAM, [log2ram](https://github.com/azlux/log2ram) ghi xuống SSD lúc 23:55 mỗi ngày | Mất điện: mất phần từ 23:55 hôm trước |
+
+Database, backup và số liệu của Prometheus vẫn ghi ngay xuống SSD. `log2ram` được cài bằng tay, với `SIZE=256M` trong
+`/etc/log2ram.conf`. Muốn ghi log xuống ngay, ví dụ trước khi rút điện: `systemctl reload log2ram`
 
 ## Dựng lại một máy
 

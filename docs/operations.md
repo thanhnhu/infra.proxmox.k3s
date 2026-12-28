@@ -10,6 +10,7 @@ English | [Tiếng Việt](operations.vi.md) | [All pages](../README.md)
 - [Look into K3s](#look-into-k3s)
 - [Check the tunnel](#check-the-tunnel)
 - [Start a new version](#start-a-new-version)
+- [Logs and the SSD](#logs-and-the-ssd)
 - [Rebuild a machine](#rebuild-a-machine)
 
 ## Release an app
@@ -115,6 +116,19 @@ systemctl status cloudflared
 journalctl -u cloudflared -n 50
 cat /etc/cloudflared/config.yml
 ```
+
+## Logs and the SSD
+
+System logs are the biggest part of what is written to the SSD, so they stay in memory:
+
+| Machine | Where the logs are | Lost when |
+|---|---|---|
+| The machines of this repository | Only in memory, at most 50 MB each | The machine restarts |
+| The Proxmox host | In memory, written to the SSD every day at 23:55 by [log2ram](https://github.com/azlux/log2ram) | The power fails: everything since 23:55 |
+
+Databases, backups and the data of Prometheus still go to the SSD right away. `log2ram` is installed by hand, with
+`SIZE=256M` in `/etc/log2ram.conf`. To write the logs now, for example before you switch off the power:
+`systemctl reload log2ram`
 
 ## Rebuild a machine
 

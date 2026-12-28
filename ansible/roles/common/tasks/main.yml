@@ -24,6 +24,24 @@
     fstype: swap
     state: absent
 
+# The journal wrote more to the SSD than the databases did. A restart of the machine deletes these logs.
+- name: Create the folder for journal settings
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Keep the system logs only in memory
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/ram.conf
+    content: |
+      # Managed by Ansible
+      [Journal]
+      Storage=volatile
+      RuntimeMaxUse=50M
+    mode: "0644"
+  notify: Restart journald
+
 - name: Ensure /etc/rancher/k3s/ exists for later
   ansible.builtin.file:
     path: /etc/rancher/k3s
