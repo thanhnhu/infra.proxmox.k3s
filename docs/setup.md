@@ -32,10 +32,9 @@ last lines. The deploy key goes to Settings → Deploy keys, without write acces
 
 **The download links of the mobile app** of local.friends are not secret. Fill in `MobileApp__AndroidApkUrl`,
 `MobileApp__AndroidStoreUrl` and `MobileApp__IosStoreUrl` in [localfriends.yaml](../helm/values/localfriends.yaml) and push
-to the version branch. The footer of the website shows the links that are set. The workflow *Mobile Build* of
-local.friends builds the APK and publishes it at
-`https://github.com/thanhnhu/infra.proxmox.k3s/releases/download/mobile-2.0.0/localfriends.apk`. Its `docs/mobile.md` lists the
-secrets for that.
+to the version branch. The footer of the website shows the links that are set. For the APK, also remove the `#` in
+front of `downloads` there. That small server hands out the APK. It needs a signing key first, see `docs/mobile.md` of
+local.friends.
 
 ## Open the admin sites
 

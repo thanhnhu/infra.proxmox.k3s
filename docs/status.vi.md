@@ -25,10 +25,10 @@ Prod chạy `2.0.0` từ 28/12/2026, trên `database` (110) và `k3s-master` (12
 1. Đặt Cloudflare Access, và xem lại các địa chỉ của tunnel:
    [Mở các trang quản trị](setup.vi.md#mở-các-trang-quản-trị). Tunnel hiện do trang Cloudflare quản lý, nên cấu hình tunnel
    trong repo này chưa có tác dụng.
-2. Đổi nhánh mặc định của repo này thành `2.0.0`, để có nút *Release*. Lần đầu, SHA của image được ghi tay vào `helm/values`.
+2. Chạy thử nút *Release*. Hai lần đầu, SHA của image được ghi tay vào `helm/values`.
 3. Làm danh sách [Nên làm thêm](../README.vi.md#nên-làm-thêm).
-4. APK của local.friends được build bằng GitHub Actions, không cần Expo. Repo đó chưa có secret nào, nên APK mới chỉ để
-   thử và chưa được đăng. Thêm secret theo `docs/mobile.vi.md` của repo đó rồi
+4. APK của local.friends được build bằng GitHub Actions, không cần Expo. Repo đó chưa có key ký app, nên APK mới chỉ để
+   thử và chưa được đăng. Làm theo `docs/mobile.vi.md` của repo đó rồi
    [điền link tải](setup.vi.md#các-secret-nên-có). iOS cần tài khoản Expo và Apple Developer.
 
 ## Chưa thử trên hệ thống thật
@@ -41,7 +41,7 @@ sau chưa từng chạy thật:
 - Workflow Release.
 - Cài mới từ một máy Proxmox trống, gồm cả `github-runner`.
 - Cloudflare Access.
-- Đăng nhập Facebook, Google, Apple, gửi mail, ảnh đại diện và thông báo đẩy với tài khoản thật.
+- Đăng nhập Apple, gửi mail, ảnh đại diện và thông báo đẩy với tài khoản thật.
 - Ứng dụng mobile trên điện thoại. Mới build được APK.
 - Lệnh `vzdump` và `pct restore` trong README.
 
